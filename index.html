@@ -1431,6 +1431,16 @@
     </div>
   </div>
 
+  <!-- CLINIC HOURS AUDIT -->
+  <div class="card" style="margin-bottom:16px">
+    <div class="section-head">
+      <span class="section-title">Sessions over clinic hours</span>
+      <button class="btn btn-primary btn-sm" onclick="runClinicHoursAudit()">Run check</button>
+    </div>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:10px">Checks every Pending, Approved and Completed session against the clinic hours above: more hours than the day allows (8.5 on a full day, 9 with an approved lunch override), times outside clinic hours, or a closed day. Uses today's clinic hours settings, so a past date whose hours were different may show up — use your judgment.</p>
+    <div id="clinic-audit-results"></div>
+  </div>
+
   <!-- CAPACITY -->
   <div class="card" style="margin-bottom:16px">
     <div class="section-head"><span class="section-title">Daily capacity limit</span></div>
@@ -4555,6 +4565,67 @@ async function addClinicDate() {
 async function removeClinicDate(d) {
   const dates = { ...clinicHours.dates }; delete dates[d];
   await saveClinicHours({ weekdays: { ...clinicHours.weekdays }, dates });
+}
+
+// ── AUDIT: past sessions vs clinic hours ──
+// "Allowed" = what the scheduler would credit today for those exact times
+// (lunch override counted only if Approved). Fix sets Hours This Session to
+// that; Hours Signed Off is left alone so a signed record isn't rewritten.
+function clinicAuditRows() {
+  return (allSessions || [])
+    .filter(s => ['Pending', 'Approved', 'Completed'].includes(s['Approval Status']) && s['Session Date'] && !isTestName(s['Student Name']))
+    .map(s => {
+      const hrs = Number(s['Hours This Session']) || 0;
+      const signed = Number(s['Hours Signed Off']) || 0;
+      const c = calcSessionHours(s['Session Date'], s['Start Time'], s['End Time']);
+      if (!c.ok) {
+        const win = c.window;
+        const issue = c.reason === 'closed' ? 'Clinic closed this day'
+          : c.reason === 'outside' ? `Times outside clinic hours (${fmtTime12(win.open)}–${fmtTime12(win.close)})`
+          : 'Missing or invalid times';
+        return { s, hrs, signed, allowed: null, issue };
+      }
+      const allowed = s['Lunch Override'] === 'Approved' && c.lunchApplies ? c.fullHours : c.hours;
+      const over = Math.round((Math.max(hrs, signed) - allowed) * 100) / 100;
+      return over > 0 ? { s, hrs, signed, allowed, issue: `${over} hr${over === 1 ? '' : 's'} over` } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => (b.s['Session Date'] || '').localeCompare(a.s['Session Date'] || ''));
+}
+function runClinicHoursAudit() {
+  const el = document.getElementById('clinic-audit-results');
+  if (!el) return;
+  if (!(allSessions || []).length) { el.innerHTML = '<p style="font-size:13px;color:var(--text-muted)">Sessions are still loading — try again in a moment.</p>'; return; }
+  const rows = clinicAuditRows();
+  if (!rows.length) { el.innerHTML = '<p style="font-size:13px;color:var(--green);font-weight:600">✓ No sessions over clinic hours.</p>'; return; }
+  const fixable = rows.filter(r => r.allowed != null && r.hrs > r.allowed);
+  const extra = Math.round(rows.reduce((t, r) => t + (r.allowed != null ? Math.max(0, r.hrs - r.allowed) : 0), 0) * 10) / 10;
+  el.innerHTML = `<div style="font-size:13px;margin-bottom:8px"><strong>${rows.length}</strong> session${rows.length === 1 ? '' : 's'} flagged · ${extra} scheduled hrs over what clinic hours allow.
+      ${fixable.length ? `<button class="btn btn-sm" style="margin-left:8px" onclick="fixClinicAudit(null)">Fix all ${fixable.length} scheduled-hour amounts</button>` : ''}</div>
+    <div style="overflow-x:auto"><table style="width:100%;font-size:12.5px;border-collapse:collapse">
+      <thead><tr style="text-align:left;color:var(--text-muted)"><th style="padding:6px">Date</th><th style="padding:6px">Student</th><th style="padding:6px">Status</th><th style="padding:6px">Times</th><th style="padding:6px">Hours</th><th style="padding:6px">Signed off</th><th style="padding:6px">Allowed</th><th style="padding:6px">Issue</th><th></th></tr></thead>
+      <tbody>${rows.map(r => `<tr style="border-top:1px solid var(--gray-100)">
+        <td style="padding:6px;white-space:nowrap">${formatDate(r.s['Session Date'])}</td>
+        <td style="padding:6px">${escapeHtml(r.s['Student Name'] || '—')}</td>
+        <td style="padding:6px">${escapeHtml(r.s['Approval Status'])}</td>
+        <td style="padding:6px;white-space:nowrap">${escapeHtml(r.s['Start Time'] || '?')}–${escapeHtml(r.s['End Time'] || '?')}</td>
+        <td style="padding:6px">${r.hrs}</td>
+        <td style="padding:6px">${r.signed || '—'}</td>
+        <td style="padding:6px">${r.allowed ?? '—'}</td>
+        <td style="padding:6px;color:#b45309">${r.issue}${r.signed > (r.allowed ?? Infinity) ? ' · signed-off hours also over' : ''}</td>
+        <td style="padding:6px">${r.allowed != null && r.hrs > r.allowed ? `<button class="btn btn-sm" style="padding:2px 8px;font-size:11px" onclick="fixClinicAudit('${r.s.id}')">Set to ${r.allowed}</button>` : `<button class="btn btn-sm" style="padding:2px 8px;font-size:11px" onclick="openEditHours('${r.s.id}')">Review</button>`}</td>
+      </tr>`).join('')}</tbody></table></div>`;
+}
+async function fixClinicAudit(id) {
+  const targets = clinicAuditRows().filter(r => r.allowed != null && r.hrs > r.allowed && (!id || r.s.id === id));
+  if (!targets.length) return;
+  if (!confirm(`Set Hours This Session to the allowed amount on ${targets.length} session${targets.length === 1 ? '' : 's'}? Signed-off hours are not changed.`)) return;
+  for (let i = 0; i < targets.length; i += 10) {
+    const records = targets.slice(i, i + 10).map(r => ({ id: r.s.id, fields: { 'Hours This Session': r.allowed } }));
+    if (!(await airtableRequest('PATCH', '', { records }))) break;
+  }
+  await loadSessions();
+  runClinicHoursAudit();
 }
 
 // Per-day limits live in the Settings "Capacity Overrides" field, one per
