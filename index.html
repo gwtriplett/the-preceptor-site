@@ -738,7 +738,7 @@
 <div class="modal-backdrop" id="request-modal">
   <div class="modal" style="width:640px;">
     <div class="modal-head">
-      <span class="modal-title">Add Clinical Session(s)</span>
+      <span class="modal-title" id="req-modal-title">Add Clinical Session(s)</span>
       <button class="modal-close" onclick="closeModal('request-modal')">✕</button>
     </div>
 
@@ -749,7 +749,7 @@
       </select>
       <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">Pick an existing student to auto-fill their info below, or leave on Manual Entry for someone new.</div>
     </div>
-    <div id="req-student-locked-note" style="display:none;font-size:11px;color:var(--text-muted);margin-bottom:12px;margin-top:-8px;">Your info below is pre-filled from your student profile. Need something corrected? Use "Update Info" or message your coordinator.</div>
+    <div id="req-student-locked-note" style="display:none;font-size:12px;color:var(--text-muted);margin-bottom:12px;margin-top:-8px;">Pick a date and your arrival and departure times fill in from the clinic's hours. You'll be credited for the time you're scheduled, minus a 30-min lunch on days over 5 hours.</div>
 
     <div id="req-error-banner" style="display:none;background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;padding:12px 14px;margin-bottom:14px;font-size:12.5px;color:#991b1b;line-height:1.5;"></div>
 
@@ -771,7 +771,7 @@
       <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">These sessions will be linked to this rotation so they show up in the student's Clinical Rotations tab and rotation PDF.</div>
     </div>
 
-    <div class="form-grid" style="margin-bottom:10px">
+    <div class="form-grid" id="req-student-fields" style="margin-bottom:10px">
       <div class="form-group">
         <label>Student Name *</label>
         <input type="text" id="req-name" placeholder="Full name" />
@@ -792,7 +792,7 @@
 
     <div class="form-grid" style="margin-bottom:10px;border-top:1px dashed var(--gray-100);padding-top:12px;">
       <div class="form-group">
-        <label>Requested Date *</label>
+        <label id="req-date-label">Requested Date *</label>
         <input type="date" id="req-date" />
         <div id="req-date-error" style="display:none;font-size:11px;color:#dc2626;margin-top:3px;">This date is outside your rotation window. <a href="javascript:void(0)" onclick="clearPrimaryDate()" style="color:#dc2626;text-decoration:underline;">Clear it</a></div>
       </div>
@@ -824,12 +824,12 @@
 
     <div id="req-rows-container"></div>
 
-    <button type="button" class="btn btn-teal btn-sm" onclick="addRequestRow()" style="margin-bottom:6px;">+ Add another date for this student</button>
-    <div style="font-size:11px;color:var(--text-muted);margin-bottom:10px;">Logging several days at once? Add each date here and submit them all together.</div>
+    <button type="button" class="btn btn-teal btn-sm" id="req-add-row-btn" onclick="addRequestRow()" style="margin-bottom:6px;">+ Add another date for this student</button>
+    <div id="req-add-row-hint" style="font-size:11px;color:var(--text-muted);margin-bottom:10px;">Logging several days at once? Add each date here and submit them all together.</div>
 
     <div class="modal-footer">
       <button class="btn" onclick="closeModal('request-modal')">Cancel</button>
-      <button class="btn btn-primary" onclick="submitRequest()">Submit</button>
+      <button class="btn btn-primary" id="req-submit-btn" onclick="submitRequest()">Submit</button>
     </div>
   </div>
 </div>
@@ -1024,9 +1024,9 @@
     <div id="s-cert-download" style="display:none" class="cert-download-card">
       <div>
         <div style="font-size:14px;font-weight:600;color:var(--teal)">🎉 You've completed your rotation!</div>
-        <div style="font-size:12px;color:var(--text-muted);margin-top:2px">All required hours have been signed off. Download your completion letter.</div>
+        <div style="font-size:12px;color:var(--text-muted);margin-top:2px">All required hours have been signed off. Ask your coordinator for your completion letter.</div>
       </div>
-      <button class="btn btn-teal btn-sm" onclick="studentDownloadCert()">Download letter</button>
+      <button class="btn btn-teal btn-sm" onclick="studentDownloadCert()">Request my letter</button>
     </div>
 
     <div id="s-reply-banner" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:8px;background:#FFF4E5;border:1px solid #F5C77E;font-size:13.5px;display:none;align-items:center;gap:10px;flex-wrap:wrap">
@@ -1102,6 +1102,7 @@
             <option value="Document question">Question about required documents</option>
             <option value="Hours question">Question about my hours</option>
             <option value="Agreement copy request">Request a copy of my agreement</option>
+            <option value="Completion letter request">Request my completion letter</option>
             <option value="Objectives update">Update my learning objectives</option>
             <option value="General question">General question</option>
             <option value="Other">Other</option>
@@ -3153,7 +3154,9 @@ async function submitRequest() {
     clearRequestForm();
     await loadSessions();
     showEmailToast(
-      created === 1 ? `Session added for ${formatDate(validRows[0].date)}.` : `${created} sessions added for ${name}.`,
+      requestModalStudentMode
+        ? (created === 1 ? `Request sent for ${formatDate(validRows[0].date)}. It's Pending until approved.` : `${created} requests sent. They're Pending until approved.`)
+        : (created === 1 ? `Session added for ${formatDate(validRows[0].date)}.` : `${created} sessions added for ${name}.`),
       'ok'
     );
   } else {
@@ -3191,6 +3194,16 @@ function setRequestModalLocked(locked) {
   if (pickerGroup) pickerGroup.style.display = locked ? 'none' : '';
   const lockedNote = document.getElementById('req-student-locked-note');
   if (lockedNote) lockedNote.style.display = locked ? 'block' : 'none';
+  // Students get their own wording; their name/email/hours are already known,
+  // so those staff-entry boxes are hidden (still filled in for the submit).
+  const fields = document.getElementById('req-student-fields');
+  if (fields) fields.style.display = locked ? 'none' : '';
+  const txt = (id, student, staff) => { const el = document.getElementById(id); if (el) el.textContent = locked ? student : staff; };
+  txt('req-modal-title', 'Request clinical days', 'Add Clinical Session(s)');
+  txt('req-date-label', 'Date *', 'Requested Date *');
+  txt('req-add-row-btn', '+ Add another date', '+ Add another date for this student');
+  txt('req-add-row-hint', 'Want more than one day? Add each date and send them all in one request.', 'Logging several days at once? Add each date here and submit them all together.');
+  txt('req-submit-btn', 'Send request', 'Submit');
   // The rotation picker (which paid rotation this batch's dates belong to)
   // only applies to the student-facing flow — staff pick an existing
   // student's exact enrollment record directly and aren't gated by payment
@@ -4364,13 +4377,14 @@ async function requestCancelSession(sessionId, sessionDate, sessionFocus, btn) {
 }
 
 // ── STUDENT CERT DOWNLOAD ─────────────────────────────
+// The letter is generated and signed by staff, so the student asks for it
+// through Message Coordinator (pre-filled) rather than making it themselves.
 function studentDownloadCert() {
-  document.getElementById('cert-student').value = window._studentPortalRecordId || window._studentPortalEmail || '';
-  switchMode('planning', { target: document.querySelectorAll('.mode-tab')[4] });
-  setTimeout(() => {
-    setPortalTab && document.getElementById('cert-preceptor') && document.getElementById('cert-preceptor').focus();
-    showEmailToast('Go to the Planning tab → Completion Certificate → your name is pre-selected. Enter the preceptor name and generate your letter.', 'ok');
-  }, 400);
+  setPortalTab('message', document.querySelector('.portal-tab[onclick*="message"]'));
+  document.getElementById('msg-subject').value = 'Completion letter request';
+  const text = document.getElementById('msg-text');
+  if (!text.value.trim()) text.value = "Hi, I've completed my required clinical hours. Could you please send me my completion letter? Thank you!";
+  text.focus();
 }
 
 
