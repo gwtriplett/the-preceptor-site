@@ -4535,7 +4535,8 @@ function renderClinicHoursEditor() {
   const wk = document.getElementById('clinic-hours-week');
   if (wk) wk.innerHTML = [1, 2, 3, 4, 5, 6, 0].map(i => {
     const w = clinicHours.weekdays[i];
-    const c = w ? calcSessionHours('2000-01-0' + (2 + ((i + 6) % 7)), w.open, w.close) : null; // 2000-01-03 is a Monday
+    const span = w ? toMinutes(w.close) - toMinutes(w.open) : 0;
+    const c = w ? { ok: true, lunchApplies: span > LUNCH_THRESHOLD_MINUTES, hours: Math.round((span > LUNCH_THRESHOLD_MINUTES ? span - LUNCH_MINUTES : span) / 60 * 100) / 100 } : null;
     return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;font-size:13px;flex-wrap:wrap">
       <div style="width:42px;font-weight:600">${WEEKDAY_NAMES[i]}</div>
       <label style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="ch-open-${i}" ${w ? 'checked' : ''} style="width:auto" onchange="document.getElementById('ch-times-${i}').style.visibility=this.checked?'visible':'hidden'" /> Open</label>
