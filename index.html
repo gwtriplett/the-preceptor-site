@@ -1130,7 +1130,7 @@
           <span class="section-title">Let us know when you're unavailable</span>
         </div>
         <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px">
-          Clinic hours are Mon–Thu 8am–5pm and Fri 10am–3pm. If you already know a date (or range of dates) you won't be able to come in, let your coordinator know here ahead of time.
+          Clinic hours are <span class="clinic-hours-summary">Mon–Thu 8 AM–5 PM, Fri 10 AM–3 PM</span>. If you already know a date (or range of dates) you won't be able to come in, let your coordinator know here ahead of time.
         </p>
         <div class="update-field-row">
           <div class="form-group" style="margin:0">
@@ -3316,7 +3316,7 @@ function availableDatesFor(rots, studentId, emailField) {
     const d = new Date((start > from ? start : from) + 'T12:00:00');
     for (; isoDate(d) <= end; d.setDate(d.getDate() + 1)) {
       const ds = isoDate(d), dow = d.getDay();
-      if (dow === 0 || dow === 6 || isBlackout(ds) || mine.has(ds)) continue;
+      if (!clinicWindowFor(ds) || isBlackout(ds) || mine.has(ds)) continue;
       const open = Math.max(0, getCapacityLimit(ds) - getSessionsOnDate(ds));
       if (open > 0) out.push({ ds, dow, open, rotId: r.id, course: r['Course Name'] || 'Rotation' });
     }
@@ -3340,7 +3340,7 @@ function renderStudentOpenDates() {
   el.innerHTML = rots.map(r => schedulingPlanCard(r, list.filter(o => o.rotId === r.id).length, multi)).join('') + `<div class="card" style="padding:14px 16px">
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px">
       <span style="font-weight:700;font-size:14px">📅 Available dates you can request</span>
-      <span style="font-size:12px;color:var(--text-muted)">${list.length} available day${list.length === 1 ? '' : 's'} · Mon–Thu 8 AM–5 PM, Fri 10 AM–3 PM</span>
+      <span style="font-size:12px;color:var(--text-muted)">${list.length} available day${list.length === 1 ? '' : 's'} · ${clinicHoursSummary()}</span>
     </div>
     ${list.length ? shown.map(o => `<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--gray-50);font-size:13px">
         <div style="min-width:130px;font-weight:600">${new Date(o.ds + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</div>
@@ -3373,7 +3373,7 @@ function schedulingPlanCard(r, availDays, multi) {
   return box(color, 'var(--white)', `<div style="font-size:15px">You still need to schedule <strong>${fmt(left)} hours</strong> — about <strong>${days} more day${days === 1 ? '' : 's'}</strong> at ${PLAN_HOURS_PER_DAY} hrs per day.</div>
     ${math}
     <div style="font-size:13px;margin-top:6px">${note}</div>
-    <div style="font-size:12px;color:var(--text-muted);margin-top:4px">This is just an estimate to help you plan. Fridays are shorter (10 AM–3 PM, 5 hrs).</div>`);
+    <div style="font-size:12px;color:var(--text-muted);margin-top:4px">This is just an estimate to help you plan. Clinic hours: ${clinicHoursSummary()}; shorter days earn fewer hours.</div>`);
 }
 function requestOpenDate(ds, rotId) {
   openStudentRequestModal(ds);
@@ -4443,6 +4443,7 @@ async function loadCapacityLimit() {
     capacityOverrides = parseCapacityOverrides(rec.fields && rec.fields['Capacity Overrides']);
     clinicHours = parseClinicHours(rec.fields && rec.fields['Clinic Hours']);
     renderClinicHoursEditor();
+    if (typeof renderStudentOpenDates === 'function') renderStudentOpenDates();
     renderCapacityOverrides();
     const input = document.getElementById('capacity-limit');
     if (input) input.value = capacityLimit;
@@ -4509,6 +4510,18 @@ function calcSessionHours(date, start, end) {
   const r = m => Math.round(m / 60 * 100) / 100;
   return { ok: true, hours: r(lunchApplies ? span - LUNCH_MINUTES : span), fullHours: r(span), lunchApplies };
 }
+// "Mon–Thu 8 AM–5 PM, Fri 10 AM–3 PM" from the weekly hours (closed days left out).
+function clinicHoursSummary() {
+  const order = [1, 2, 3, 4, 5, 6, 0], groups = [];
+  order.forEach(i => {
+    const w = clinicHours.weekdays[i], key = w ? w.open + '-' + w.close : null;
+    const last = groups[groups.length - 1];
+    if (last && last.key === key && order.indexOf(last.end) === order.indexOf(i) - 1) last.end = i;
+    else groups.push({ key, start: i, end: i, w });
+  });
+  const out = groups.filter(g => g.w).map(g => `${WEEKDAY_NAMES[g.start]}${g.end !== g.start ? '–' + WEEKDAY_NAMES[g.end] : ''} ${fmtTime12(g.w.open)}–${fmtTime12(g.w.close)}`);
+  return out.length ? out.join(', ') : 'closed';
+}
 async function saveClinicHours(ch) {
   if (!settingsRecordId) { alert('Settings not loaded yet — please try again in a moment.'); return false; }
   const res = await atWrite(STUDENTS_BASE_ID, SETTINGS_TABLE_ID, 'PATCH', `/${settingsRecordId}`, { fields: { 'Clinic Hours': formatClinicHours(ch) } });
@@ -4518,6 +4531,7 @@ async function saveClinicHours(ch) {
   return true;
 }
 function renderClinicHoursEditor() {
+  document.querySelectorAll('.clinic-hours-summary').forEach(el => { el.textContent = clinicHoursSummary(); });
   const wk = document.getElementById('clinic-hours-week');
   if (wk) wk.innerHTML = [1, 2, 3, 4, 5, 6, 0].map(i => {
     const w = clinicHours.weekdays[i];
@@ -5382,10 +5396,10 @@ renderMonth = function() {
 };
 
 // "3 open" / "1 open" / "Full" next to a day; hover shows "4 of 6 booked".
-// Nothing on weekends (clinic closed), past days, or blackout days.
+// Nothing on days the clinic is closed (Clinic hours), past days, or blackout days.
 function seatsLabel(ds) {
   const d = new Date(ds + 'T12:00:00');
-  if (d.getDay() === 0 || d.getDay() === 6 || ds < isoDate(new Date()) || isBlackout(ds)) return '';
+  if (!clinicWindowFor(ds) || ds < isoDate(new Date()) || isBlackout(ds)) return '';
   const cap = getCapacityLimit(ds), count = getSessionsOnDate(ds), open = Math.max(0, cap - count);
   const cls = open === 0 ? 'cap-full' : open === 1 ? 'cap-near' : 'cap-open';
   return `<span class="seats-label ${cls}" title="${count} of ${cap} booked">${open === 0 ? 'Full' : `${open} slot${open === 1 ? '' : 's'} open`}</span>`;
@@ -6924,13 +6938,13 @@ function emailAvailableDates(rotId, studentId) {
   const h = rotationHours(r);
   const left = h.goal ? Math.max(0, Math.round((h.goal - h.planned) * 10) / 10) : null;
   const MAX = 15;
-  const lines = list.slice(0, MAX).map(o => `  • ${new Date(o.ds + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} — ${o.open} slot${o.open === 1 ? '' : 's'} open${o.dow === 5 ? ' (Fri, 10 AM–3 PM)' : ''}`);
+  const lines = list.slice(0, MAX).map(o => `  • ${new Date(o.ds + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} — ${o.open} slot${o.open === 1 ? '' : 's'} open${(w => w ? ` (${fmtTime12(w.open)}–${fmtTime12(w.close)})` : '')(clinicWindowFor(o.ds))}`);
   const link = 'https://thepreceptorsite.netlify.app/' + (s['Student ID'] ? '?sid=' + encodeURIComponent(s['Student ID']) : '');
   const plan = left == null ? '' : left > 0
     ? `You still have about ${left} hours to schedule — roughly ${Math.ceil(left / PLAN_HOURS_PER_DAY)} more days at 8 hours a day.\n\n`
     : `You've already booked enough hours to reach your goal — these are here in case you need to add or move a day.\n\n`;
   const body = `Hi ${first},\n\nThanks for reaching out! ${plan}` + (list.length
-    ? `Here are the next available dates in your rotation (${formatDate(r['Requested Start Date'])} – ${formatDate(r['Requested End Date'])}):\n\n${lines.join('\n')}${list.length > MAX ? `\n  …plus ${list.length - MAX} more` : ''}\n\nClinic hours are Monday–Thursday 8 AM–5 PM and Friday 10 AM–3 PM. Spots are first come, first served, so request soon. To request, sign in to the scheduler, open My Sessions → Available Dates, and click Request next to the date you want:\n${link}`
+    ? `Here are the next available dates in your rotation (${formatDate(r['Requested Start Date'])} – ${formatDate(r['Requested End Date'])}):\n\n${lines.join('\n')}${list.length > MAX ? `\n  …plus ${list.length - MAX} more` : ''}\n\nClinic hours are ${clinicHoursSummary()}. Spots are first come, first served, so request soon. To request, sign in to the scheduler, open My Sessions → Available Dates, and click Request next to the date you want:\n${link}`
     : `Right now there are no open dates left in your rotation window. Let's talk about options — just reply to this email.`)
     + `\n\nWarm regards,\nThe Preceptor Site`;
   window.open('https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(to) + '&su=' + encodeURIComponent('Available dates for your clinical hours') + '&body=' + encodeURIComponent(body), '_blank');
