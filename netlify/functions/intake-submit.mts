@@ -4,9 +4,24 @@ const STUDENTS_BASE_ID = "appf6D9Nbhb5Wg43L";
 const STUDENTS_TABLE_ID = "tblesg1u5m2ec3cgg";
 const ROTATIONS_TABLE_ID = "tbl6l75OeBLNzSp0i";
 
-function last4(phone: string) {
-  const digits = (phone || "").replace(/\D/g, "");
-  return digits.slice(-4).padStart(4, "0");
+function phoneDigits(phone: any): string {
+  return (phone || "").toString().replace(/\D/g, "").slice(-10);
+}
+
+function splitEmails(v: any): string[] {
+  return (v || "").toString().split(/[;,]/).map((x: string) => x.trim().toLowerCase()).filter((x: string) => x.includes("@"));
+}
+
+// YY-last4 of phone, bumped to the next free number if another person
+// already has it — a Student ID must point to exactly one student.
+function uniqueStudentId(yy: string, phone: string, everyone: any[], selfId: string | null): string {
+  const taken = new Set(everyone.filter((r) => r.id !== selfId).map((r) => (r.fields?.["Student ID"] || "").toString()));
+  let n = Number(phoneDigits(phone).slice(-4) || "0");
+  for (let i = 0; i < 10000; i++) {
+    const id = `${yy}-${String((n + i) % 10000).padStart(4, "0")}`;
+    if (!taken.has(id)) return id;
+  }
+  return `${yy}-${String(n).padStart(4, "0")}`;
 }
 
 async function airtableFetch(token: string, path: string, init: RequestInit = {}) {
@@ -63,27 +78,58 @@ export default async (req: Request, context: Context) => {
   }
 
   try {
-    // --- Step 1: look for an existing Student by email. Returning students ---
-    // --- get a new Rotation linked to their existing profile, not a new person.
-    const emailForFormula = email.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-    const { resp: findResp, data: findData } = await airtableFetch(
-      token,
-      `${STUDENTS_BASE_ID}/${STUDENTS_TABLE_ID}?filterByFormula=${encodeURIComponent(
-        `LOWER({Email}) = LOWER("${emailForFormula}")`
-      )}&maxRecords=1`
-    );
-    if (!findResp.ok) {
-      return new Response(JSON.stringify({ error: findData?.error?.message || "Airtable lookup failed." }), { status: findResp.status });
-    }
+    // --- Step 1: find this person if they're already a student. ---
+    // Students is one record per person, so a returning student keeps their
+    // record and Student ID and just gets a new Rotation. We match on any
+    // email on file OR the same phone number with the same first or last
+    // name. A partial match (same phone or same name only) still creates a
+    // new record but flags it "Possible Duplicate" for the coordinator.
+    const everyone: any[] = [];
+    let offset = "";
+    do {
+      const { resp, data } = await airtableFetch(
+        token,
+        `${STUDENTS_BASE_ID}/${STUDENTS_TABLE_ID}?pageSize=100${offset ? `&offset=${offset}` : ""}` +
+          ["Student Name", "First Name", "Last Name", "Email", "Phone Number", "Student ID"].map((f) => `&fields[]=${encodeURIComponent(f)}`).join("")
+      );
+      if (!resp.ok) {
+        return new Response(JSON.stringify({ error: data?.error?.message || "Airtable lookup failed." }), { status: resp.status });
+      }
+      everyone.push(...(data.records || []));
+      offset = data.offset || "";
+    } while (offset);
 
-    let studentRecordId: string | undefined = findData?.records?.[0]?.id;
+    const emailLc = email.toLowerCase();
+    const phone10 = phoneDigits(phone);
+    const norm = (v: any) => (v || "").toString().trim().toLowerCase();
+    const nameParts = (r: any) => {
+      const f = r.fields || {};
+      const [ln, fn] = (f["Student Name"] || "").split(",").map((x: string) => norm(x));
+      return { first: norm(f["First Name"]) || fn || "", last: norm(f["Last Name"]) || ln || "" };
+    };
+    const sameFirst = (r: any) => !!firstName && nameParts(r).first.split(/\s+/)[0] === norm(firstName).split(/\s+/)[0];
+    const sameLast = (r: any) => !!lastName && nameParts(r).last === norm(lastName);
+    const emailMatch = (r: any) => splitEmails(r.fields?.["Email"]).includes(emailLc);
+    const phoneMatch = (r: any) => !!phone10 && phoneDigits(r.fields?.["Phone Number"]) === phone10;
+    const oldestFirst = (a: any, b: any) => (a.createdTime || "").localeCompare(b.createdTime || "");
+
+    const strong = everyone
+      .filter((r) => emailMatch(r) || (phoneMatch(r) && (sameFirst(r) || sameLast(r))))
+      .sort(oldestFirst);
+    const weak = strong.length ? [] : everyone.filter((r) => phoneMatch(r) || (sameFirst(r) && sameLast(r)));
+
+    let studentRecordId: string | undefined = strong[0]?.id;
     let studentId: string;
 
     if (studentRecordId) {
-      // Returning student — reuse their existing record. Keep contact info fresh
-      // but never touch anything rotation-specific (that all lives on Rotations now).
-      studentId = findData.records[0].fields["Student ID"] || `${yy}-${last4(phone)}`;
+      const existing = strong[0];
+      // Returning student — reuse their existing record and Student ID. Keep
+      // contact info fresh but never touch anything rotation-specific.
+      studentId = existing.fields["Student ID"] && !/X/i.test(existing.fields["Student ID"])
+        ? existing.fields["Student ID"]
+        : uniqueStudentId(yy, phone, everyone, existing.id);
 
+      const knownEmails = splitEmails(existing.fields?.["Email"]);
       const refreshFields: Record<string, any> = {
         "Phone Number": phone,
         "Current Address": (input.address || "").toString().trim(),
@@ -92,6 +138,9 @@ export default async (req: Request, context: Context) => {
         "University Supervisor Name": (input.supervisorName || "").toString().trim(),
         "University Supervisor Email": (input.supervisorEmail || "").toString().trim(),
       };
+      // A new address is added alongside the old ones, so either signs in.
+      if (!knownEmails.includes(emailLc)) refreshFields["Email"] = [existing.fields?.["Email"], email].filter(Boolean).join("; ");
+      if (studentId !== existing.fields["Student ID"]) refreshFields["Student ID"] = studentId;
       Object.keys(refreshFields).forEach((k) => {
         if (refreshFields[k] === "") delete refreshFields[k];
       });
@@ -107,7 +156,7 @@ export default async (req: Request, context: Context) => {
       }
     } else {
       // New student — create their one-time profile with identity/contact fields only.
-      studentId = `${yy}-${last4(phone)}`;
+      studentId = uniqueStudentId(yy, phone, everyone, null);
 
       const studentFields: Record<string, any> = {
         "Student Name": studentName,
@@ -125,6 +174,9 @@ export default async (req: Request, context: Context) => {
         "School Handbook Link": (input.handbookLink || "").toString().trim(),
         "Intake Source": "Website Form",
         "Intake Timestamp": new Date().toISOString(),
+        "Possible Duplicate": weak.length
+          ? weak.map((r) => `${r.fields?.["Student Name"] || "?"} (${r.fields?.["Student ID"] || "no ID"}) — ${phoneMatch(r) ? "same phone" : "same name"}`).join("\n")
+          : "",
       };
       Object.keys(studentFields).forEach((k) => {
         if (studentFields[k] === "" || studentFields[k] === null) delete studentFields[k];
@@ -155,16 +207,11 @@ export default async (req: Request, context: Context) => {
       "Hours Goal": Number(input.hoursRequired) || null,
       "Requested Start Date": startDate || null,
       "Requested End Date": (input.endDate || "").toString() || null,
-      "Additional Period Requested?": input.additionalPeriod ? "Yes" : "No",
       "Clinical Focus / Objectives": (input.clinicalFocus || "").toString().trim(),
       "Special Notes": (input.specialNotes || "").toString().trim(),
       "Pipeline Status": "🟡 Inquiry Received",
       "Admission Status": ["Application Received"],
     };
-    if (input.additionalPeriod) {
-      rotationFields["Additional Period - Start Date"] = (input.addStartDate || "").toString() || null;
-      rotationFields["Additional Period - End Date"] = (input.addEndDate || "").toString() || null;
-    }
     Object.keys(rotationFields).forEach((k) => {
       if (rotationFields[k] === "" || rotationFields[k] === null || rotationFields[k] === undefined) delete rotationFields[k];
     });

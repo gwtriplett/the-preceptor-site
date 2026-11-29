@@ -1331,6 +1331,9 @@
       <button onclick="closeStudentModal()" style="background:rgba(255,255,255,0.2);border:none;color:white;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:14px;">✕ Close</button>
     </div>
 
+    <!-- Duplicate check + merge -->
+    <div id="sdm-dupe" style="padding:12px 24px;border-bottom:1px solid var(--gray-100);font-size:13px;"></div>
+
     <!-- Student Info Summary -->
     <div id="sdm-info" style="padding:16px 24px;border-bottom:1px solid var(--gray-100);display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;"></div>
 
@@ -2756,7 +2759,8 @@ async function loadStudentDirectory() {
       all = all.concat(data.records || []);
       offset = data.offset || '';
     } while (offset);
-    studentDirectory = all.map(rec => ({ id: rec.id, ...rec.fields }));
+    // Records merged into another student are kept for history but hidden.
+    studentDirectory = all.map(rec => ({ id: rec.id, ...rec.fields })).filter(s => !isMergedStudent(s));
     await loadAllRotations();
     populateStudentPicker('req');
     populateStudentPicker('recur');
@@ -2807,6 +2811,95 @@ function rotationsFor(student) { return (student && rotationsByStudent[student.i
 
 function multiSelectText(v) {
   return Array.isArray(v) ? v.map(x => typeof x === 'object' ? x.name : x).join(', ') : (v || '');
+}
+
+// ══════════════════════════════════════════════════════════════
+// DUPLICATE STUDENTS + MERGE
+// ══════════════════════════════════════════════════════════════
+// Students is one record per person. A match = any shared email, or the same
+// phone number. Merge moves everything from the duplicate onto the record
+// you keep, then retires the duplicate (renamed "(MERGED) …", no email/ID so
+// it can't be signed into or matched again).
+function isMergedStudent(s) { return /^\(MERGED\)/.test(s['Student Name'] || ''); }
+const phone10 = v => String(v || '').replace(/\D/g, '').slice(-10);
+function likelyDuplicatesOf(student) {
+  const emails = splitEmailsClient(student['Email']);
+  const ph = phone10(student['Phone Number']);
+  return studentDirectory.filter(o => o.id !== student.id && (
+    (ph && phone10(o['Phone Number']) === ph) ||
+    splitEmailsClient(o['Email']).some(e => emails.includes(e))));
+}
+function renderSdmDupe(student) {
+  const el = document.getElementById('sdm-dupe');
+  if (!el) return;
+  const dupes = likelyDuplicatesOf(student);
+  const flag = (student['Possible Duplicate'] || '').trim();
+  const others = studentDirectory.filter(o => o.id !== student.id && !dupes.includes(o))
+    .sort((a, b) => (a['Student Name'] || '').localeCompare(b['Student Name'] || ''));
+  const label = o => `${escapeHtml(o['Student Name'] || '—')} (${escapeHtml(o['Student ID'] || 'no ID')})`;
+  el.innerHTML = `
+    ${dupes.length ? `<div style="background:#FFF3D6;color:#7A4A00;border-radius:6px;padding:8px 10px;margin-bottom:8px">⚠️ Looks like the same person as: ${dupes.map(label).join(', ')} (same phone or email).</div>` : ''}
+    ${flag ? `<div style="background:#FFF3D6;color:#7A4A00;border-radius:6px;padding:8px 10px;margin-bottom:8px">Sign-up flagged a possible duplicate: ${escapeHtml(flag)}
+      <a href="javascript:void(0)" onclick="clearPossibleDuplicate('${student.id}')" style="margin-left:6px;color:#7A4A00;font-weight:600">Not a duplicate — clear</a></div>` : ''}
+    <details ${dupes.length ? 'open' : ''}><summary style="cursor:pointer;color:var(--text-muted);font-size:12px">Merge another record into this student…</summary>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">
+        <select id="sdm-merge-pick" style="font-family:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--gray-100);border-radius:6px;max-width:100%">
+          ${dupes.map(o => `<option value="${o.id}">${label(o)} — likely match</option>`).join('')}
+          ${others.map(o => `<option value="${o.id}">${label(o)}</option>`).join('')}
+        </select>
+        <button class="btn btn-sm" onclick="mergeStudentInto('${student.id}', document.getElementById('sdm-merge-pick').value)">Merge into ${escapeHtml(student['Student Name'] || 'this student')}</button>
+      </div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:4px">Moves the other record's rotations, sessions, messages and unavailability here, adds its emails, and keeps this record's Student ID.</div>
+    </details>`;
+}
+async function clearPossibleDuplicate(id) {
+  const res = await atWrite(STUDENTS_BASE_ID, STUDENTS_TABLE_ID, 'PATCH', `/${id}`, { fields: { 'Possible Duplicate': '' } });
+  if (!res) return;
+  const s = studentDirectory.find(x => x.id === id); if (s) s['Possible Duplicate'] = '';
+  if (_currentStudentBase && _currentStudentBase.id === id) { _currentStudentBase['Possible Duplicate'] = ''; renderSdmDupe(_currentStudentBase); }
+}
+async function mergeStudentInto(keepId, dupId) {
+  const keep = studentDirectory.find(x => x.id === keepId), dup = studentDirectory.find(x => x.id === dupId);
+  if (!keep || !dup || keepId === dupId) return;
+  const sessions = (allSessions || []).filter(x => x['Student ID (Airtable)'] === dupId);
+  const rots = dup['Rotations'] || [], msgs = dup['Coordinator Messages'] || [], unav = dup['Student Unavailability'] || [];
+  if (!confirm(`Merge "${dup['Student Name']}" (${dup['Student ID'] || 'no ID'}) into "${keep['Student Name']}" (${keep['Student ID'] || 'no ID'})?\n\n` +
+    `Moves ${rots.length} rotation(s), ${sessions.length} session(s), ${msgs.length} message(s), ${unav.length} unavailability entr${unav.length === 1 ? 'y' : 'ies'}.\n` +
+    `${keep['Student Name']} keeps Student ID ${keep['Student ID'] || '(none)'}; ${dup['Student ID'] || 'the other ID'} stops working.\n\nThis can't be undone from the scheduler.`)) return;
+  const W = (table, method, path, body) => atWrite(STUDENTS_BASE_ID, table, method, path, body);
+  const patchAll = async (table, ids, fields) => {
+    for (let i = 0; i < ids.length; i += 10) {
+      if (!(await W(table, 'PATCH', '', { records: ids.slice(i, i + 10).map(id => ({ id, fields })) }))) throw new Error('Could not update ' + table);
+    }
+  };
+  try {
+    await patchAll(ROTATIONS_TABLE_ID, rots, { 'Student': [keepId] });
+    await patchAll(TABLE_ID, sessions.map(x => x.id), { 'Student ID (Airtable)': keepId });
+    await patchAll(COORD_MESSAGES_TABLE_ID, msgs, { 'Student': [keepId] });
+    await patchAll('tblrbit6Z4MIyds8F', unav, { 'Students': [keepId] });
+    // Keep's own values win; blanks are filled from the duplicate.
+    const fill = ['Phone Number', 'Current Address', 'University / College', 'Degree / Program', 'University Supervisor Name',
+      'University Supervisor Email', 'Resume Link', 'School Handbook Link', 'First Name', 'Last Name'];
+    const fields = {};
+    fill.forEach(k => { if (!keep[k] && dup[k]) fields[k] = dup[k]; });
+    const emails = [...new Set([...splitEmailsClient(keep['Email']), ...splitEmailsClient(dup['Email'])])];
+    if (emails.length) fields['Email'] = emails.join('; ');
+    const today = new Date().toISOString().split('T')[0];
+    fields['Internal Notes'] = [keep['Internal Notes'], `${today}: merged duplicate record ${dup['Student Name']} (${dup['Student ID'] || 'no ID'}) into this one.`].filter(Boolean).join('\n');
+    fields['Possible Duplicate'] = '';
+    if (!(await W(STUDENTS_TABLE_ID, 'PATCH', `/${keepId}`, { fields, typecast: true }))) throw new Error('Could not update the kept student');
+    if (!(await W(STUDENTS_TABLE_ID, 'PATCH', `/${dupId}`, { fields: {
+      'Student Name': `(MERGED) ${dup['Student Name'] || ''}`.trim(), 'Email': '', 'Student ID': '', 'Possible Duplicate': '',
+      'Internal Notes': [dup['Internal Notes'], `${today}: merged into ${keep['Student Name']} (${keep['Student ID'] || 'no ID'}). Old ID: ${dup['Student ID'] || '—'}, email: ${dup['Email'] || '—'}. Safe to delete.`].filter(Boolean).join('\n')
+    } }))) throw new Error('Could not retire the duplicate');
+  } catch (e) {
+    alert('Merge stopped partway: ' + e.message + '\nCheck both records in Airtable before trying again.');
+  }
+  await loadStudentDirectory();
+  await loadSessions();
+  const fresh = studentDirectory.find(x => x.id === keepId);
+  if (fresh) openStudentModal(null, fresh);
+  showEmailToast(`Merged into ${keep['Student Name']}.`, 'ok');
 }
 
 function isSchedulableStudent(s) {
@@ -5676,6 +5769,7 @@ function openStudentModal(event, student, rotationId) {
   _currentStudent = view;
   const m = document.getElementById('student-detail-modal');
 
+  renderSdmDupe(student);
   // Header
   document.getElementById('sdm-name').textContent = student['Student Name'] || '—';
   document.getElementById('sdm-sub').textContent =

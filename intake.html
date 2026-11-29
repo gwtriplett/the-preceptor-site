@@ -277,21 +277,7 @@
           </div>
         </div>
 
-        <div class="toggle-row">
-          <input type="checkbox" id="additionalPeriod" style="width:16px;height:16px;" />
-          <label for="additionalPeriod" style="margin:0;font-weight:600;">I need an additional rotation period</label>
-        </div>
-
-        <div class="row" id="additionalDates" style="display:none;">
-          <div class="field">
-            <label>Additional period — start date</label>
-            <input type="date" id="addStartDate" />
-          </div>
-          <div class="field">
-            <label>Additional period — end date</label>
-            <input type="date" id="addEndDate" />
-          </div>
-        </div>
+        <p style="font-size:13px;color:#555;margin:4px 0 14px;">Need more than one rotation? Sign up for your first one here. Once it starts, you can request your next rotation from your student portal (<strong>Clinical Rotations → Request new rotation</strong>).</p>
 
         <div class="row">
           <div class="field">
@@ -406,9 +392,6 @@ const stepLabels = [
   "Step 4 of 4 — Review & Submit"
 ];
 
-document.getElementById('additionalPeriod').addEventListener('change', function(){
-  document.getElementById('additionalDates').style.display = this.checked ? 'grid' : 'none';
-});
 
 const MAX_RESUME_BYTES = 3 * 1024 * 1024; // 3MB
 document.getElementById('resumeFile').addEventListener('change', function(){
@@ -498,7 +481,6 @@ function buildReview(){
       <div class="review-line"><span class="k">Hours required</span><span class="v">${v('hoursRequired') || '—'}</span></div>
       <div class="review-line"><span class="k">Course name</span><span class="v">${v('courseName') || '—'}</span></div>
       <div class="review-line"><span class="k">Dates</span><span class="v">${v('startDate') || '—'} to ${v('endDate') || '—'}</span></div>
-      ${document.getElementById('additionalPeriod').checked ? `<div class="review-line"><span class="k">Additional period</span><span class="v">${v('addStartDate')||'—'} to ${v('addEndDate')||'—'}</span></div>` : ''}
     </div>
     <div class="review-group">
       <h3>Documents</h3>
@@ -549,9 +531,6 @@ async function submitIntake(){
     courseName: document.getElementById('courseName').value.trim(),
     startDate: document.getElementById('startDate').value,
     endDate: document.getElementById('endDate').value,
-    additionalPeriod: document.getElementById('additionalPeriod').checked,
-    addStartDate: document.getElementById('addStartDate').value,
-    addEndDate: document.getElementById('addEndDate').value,
     supervisorName: document.getElementById('supervisorName').value.trim(),
     supervisorEmail: document.getElementById('supervisorEmail').value.trim(),
     resumeLink: document.getElementById('resumeLink').value.trim(),
