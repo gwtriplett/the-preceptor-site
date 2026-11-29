@@ -60,11 +60,11 @@ Your info is filled in from your student profile. If something's wrong, use **Up
 - **First come, first served.** Submitting a request doesn't lock in the slot. It still has to be **Approved**.
 - **Request early** for the best chance at the dates you want.
 - What's available depends on preceptor availability, clinic holidays and closures, clinic business hours, and staffing.
-- **Daily limit:** up to **8–8.5 hours per day**.
+- **Daily hours:** Hours are **calculated automatically** from the clinic hours for that day, with a **30-minute lunch** taken out of any day longer than 5 hours. A full Mon–Thu day (8 AM–5 PM) = **8.5 hours**. Friday (10 AM–3 PM) = **5 hours**, no lunch deducted. If you work through lunch, check the box when you request; with staff (coordinator or preceptor) approval the day counts as **9 hours**.
 - **You can't schedule more total hours than you purchased** for your rotation.
-- **Plan for full days.** A full day is expected. If you'll finish fewer than 8 hours (arriving late or leaving early), get your **preceptor's approval in advance**, or the partial day may not count.
+- A full day is expected, but shorter days are fine. Move your arrival later or departure earlier (within clinic hours) and the scheduler credits only the time you'll be there.
 
-**Clinic hours:** Monday–Thursday 8:00 AM–5:00 PM (8-hour days) and Friday 10:00 AM–3:00 PM (5-hour day).
+**Clinic hours:** Monday–Thursday 8:00 AM–5:00 PM (8.5 clinical hours after a 30-min lunch) and Friday 10:00 AM–3:00 PM (5 hours, no lunch deducted). The coordinator may adjust hours for specific dates; the scheduler always uses the current hours.
 
 ---
 

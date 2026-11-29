@@ -17,7 +17,7 @@ import {
 
 const SETTINGS_TABLE_ID = "tblWrhu0Macqnjt3H";
 const MESSAGES_TABLE_ID = "tbltq7GwNZaR4mmUY";
-const SETTINGS_FIELDS = ["Daily Capacity Limit", "Capacity Overrides", "Blackout Dates"];
+const SETTINGS_FIELDS = ["Daily Capacity Limit", "Capacity Overrides", "Blackout Dates", "Clinic Hours"];
 const SLOT_FIELDS = ["Session Date", "Start Time", "End Time", "Approval Status", "Hours This Session"];
 
 function json(data: unknown, status = 200) {

@@ -697,8 +697,8 @@
 <ol><li>Go to the <strong>My Sessions</strong> tab and click <strong>+ Request a session</strong>.</li><li>Pick <strong>which rotation</strong> the dates are for.</li><li>Enter the <strong>Requested Date</strong>, your <strong>Arrival Time</strong> and <strong>Departure Time</strong>, and the <strong>Estimated Hours</strong>.</li><li>Add your <strong>Clinical Focus / What you hope to work on</strong>, plus any <strong>Notes for Preceptor</strong> (optional).</li><li>Requesting several days? Click <strong>+ Add another date for this student</strong> and add each one, so you can submit them all together.</li><li>Click <strong>Submit</strong>.</li></ol>
 <p>Your info is filled in from your student profile. If something's wrong, use <strong>Update Info</strong> or message your coordinator.</p>
 <h4>Good to know when you request</h4>
-<ul><li><strong>First come, first served.</strong> Submitting a request doesn't lock in the slot. It still has to be <strong>Approved</strong>.</li><li><strong>Request early</strong> for the best chance at the dates you want.</li><li>What's available depends on preceptor availability, clinic holidays and closures, clinic business hours, and staffing.</li><li><strong>Daily limit:</strong> up to <strong>8–8.5 hours per day</strong>.</li><li><strong>You can't schedule more total hours than you purchased</strong> for your rotation.</li><li><strong>Plan for full days.</strong> A full day is expected. If you'll finish fewer than 8 hours (arriving late or leaving early), get your <strong>preceptor's approval in advance</strong>, or the partial day may not count.</li></ul>
-<p><strong>Clinic hours:</strong> Monday–Thursday 8:00 AM–5:00 PM (8-hour days) and Friday 10:00 AM–3:00 PM (5-hour day).</p>
+<ul><li><strong>First come, first served.</strong> Submitting a request doesn't lock in the slot. It still has to be <strong>Approved</strong>.</li><li><strong>Request early</strong> for the best chance at the dates you want.</li><li>What's available depends on preceptor availability, clinic holidays and closures, clinic business hours, and staffing.</li><li><strong>Hours are calculated for you</strong> from that day's clinic hours, minus a 30-minute lunch on days longer than 5 hours. A full Mon–Thu day = <strong>8.5 hours</strong>; Friday = <strong>5 hours</strong>.</li><li><strong>Working through lunch?</strong> Check the box when you request. If staff (your coordinator or preceptor) approve it, that day counts as <strong>9 hours</strong>.</li><li><strong>You can't schedule more total hours than you purchased</strong> for your rotation.</li><li><strong>Shorter days are fine.</strong> Move your arrival later or departure earlier (within clinic hours) and you'll only be credited for the time you're there.</li></ul>
+<p><strong>Clinic hours:</strong> Monday–Thursday 8:00 AM–5:00 PM (8.5 clinical hours after lunch) and Friday 10:00 AM–3:00 PM (5 hours). Special dates may differ; the scheduler always shows the current hours.</p>
 <h3>5. Reading your session statuses</h3>
 <p>Each session in <strong>My Sessions</strong> shows a status:</p>
 <table><thead><tr><th>Status</th><th>What it means</th><th>What you see in the portal</th></tr></thead><tbody><tr><td><strong>Pending</strong></td><td>You sent the request. Nothing is confirmed yet. It's waiting on preceptor and/or coordinator review.</td><td>🟡 <em>Awaiting approval</em></td></tr><tr><td><strong>Approved</strong></td><td>Your preceptor and coordinator confirmed the date and time. You're expected to attend.</td><td>🟢 <em>Cleared to show up</em></td></tr><tr><td><strong>Denied</strong></td><td>The request wasn't granted (for example, the preceptor isn't available, the schedule is full, or there's a policy issue). Request a different slot.</td><td>🔴 <em>Not approved — contact coordinator</em></td></tr><tr><td><strong>Completed</strong></td><td>The session happened, and your hours were logged and confirmed. These hours count toward your rotation total.</td><td>Completed</td></tr><tr><td><strong>Cancelled</strong></td><td>An Approved session won't happen. You, your preceptor, or The Preceptor Site cancelled it. No hours are earned unless it's rescheduled and completed.</td><td>Cancelled</td></tr></tbody></table>
@@ -805,8 +805,12 @@
         <input type="time" id="req-end" value="17:00" />
       </div>
       <div class="form-group">
-        <label>Estimated Hours</label>
-        <input type="number" id="req-hours" step="0.5" placeholder="e.g. 8" />
+        <label>Hours (calculated)</label>
+        <input type="number" id="req-hours" step="0.5" readonly tabindex="-1" style="background:var(--gray-50)" />
+        <div id="req-hours-note" style="font-size:11px;color:var(--text-muted);margin-top:3px"></div>
+      </div>
+      <div class="form-group full" id="req-lunch-wrap" style="display:none">
+        <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="req-skiplunch" style="width:auto" /> I'm working through my 30-min lunch (+0.5 hr, needs staff approval)</label>
       </div>
       <div class="form-group full">
         <label>Clinical Focus / What you hope to work on</label>
@@ -1405,6 +1409,25 @@
     <div>
       <div class="section-title" style="font-size:18px">Clinic Planning Tools</div>
       <div class="section-sub">Capacity limits, blackout dates, and schedule settings</div>
+    </div>
+  </div>
+
+  <!-- CLINIC HOURS -->
+  <div class="card" style="margin-bottom:16px">
+    <div class="section-head"><span class="section-title">Clinic hours</span></div>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px">Students can only schedule inside these hours, and their hours are calculated for them. Days longer than 5 hours take off a 30-min lunch (8 AM–5 PM = 8.5 hrs). A student can ask to work through lunch for +0.5 hr, which staff approve on the session.</p>
+    <div id="clinic-hours-week"></div>
+    <button class="btn btn-primary btn-sm" style="margin-top:6px" onclick="saveClinicWeek()">Save weekly hours</button>
+    <span id="clinic-hours-saved" style="font-size:12px;color:var(--green);display:none">✓ Saved</span>
+    <div style="margin-top:18px;font-size:13px;font-weight:500">Special hours for a date</div>
+    <p style="font-size:12px;color:var(--text-muted);margin:4px 0 10px">A short day or closure for one date. This wins over the weekly hours.</p>
+    <div id="clinic-hours-dates"></div>
+    <div style="margin-top:10px;display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+      <div class="form-group" style="margin:0"><label>Date</label><input type="date" id="ch-date" /></div>
+      <div class="form-group" style="margin:0"><label>Opens</label><input type="time" id="ch-date-from" value="08:00" /></div>
+      <div class="form-group" style="margin:0"><label>Closes</label><input type="time" id="ch-date-to" value="12:00" /></div>
+      <label style="display:flex;gap:6px;align-items:center;font-size:13px;margin-bottom:8px"><input type="checkbox" id="ch-date-closed" style="width:auto" /> Closed all day</label>
+      <button class="btn btn-primary" onclick="addClinicDate()">Add special hours</button>
     </div>
   </div>
 
@@ -2335,6 +2358,14 @@ function renderTable() {
     } else {
       actions = `<span style="font-size:11px;color:var(--text-muted)">${s['Signed Off By'] ? '✓ ' + s['Signed Off By'] : '—'}</span>`;
     }
+    if (s['Lunch Override'] === 'Requested') {
+      actions += `<div style="margin-top:6px;padding:6px 8px;background:#FFF3D6;border-radius:6px;font-size:11px;color:#7A4A00">
+        <div style="font-weight:600;margin-bottom:4px">🍽 Working through lunch (+0.5 hr)?</div>
+        <div class="btn-group"><button class="btn btn-success btn-sm" style="padding:2px 8px;font-size:11px" onclick="decideLunchOverride('${s.id}', true)">Approve</button>
+        <button class="btn btn-danger btn-sm" style="padding:2px 8px;font-size:11px" onclick="decideLunchOverride('${s.id}', false)">Deny</button></div></div>`;
+    } else if (s['Lunch Override'] === 'Approved') {
+      actions += `<div style="margin-top:4px;font-size:11px;color:var(--green)">🍽 No lunch — approved${s['Lunch Override By'] ? ' by ' + escapeHtml(s['Lunch Override By']) : ''}</div>`;
+    }
     actions += `<div><button class="btn btn-teal btn-sm" style="margin-top:4px;padding:2px 8px;font-size:11px;" onclick="openEditHours('${s.id}')">✎ Edit hours</button></div>`;
 
     const isActionable = status === 'Pending' || status === 'Approved' || needsSignoff;
@@ -2533,6 +2564,21 @@ async function approveSession(id) {
   if (res) {
     await loadSessions();
   }
+}
+
+// Lunch override: approving adds back the 30-min lunch, recalculated from the
+// session's own times (not +0.5 blindly) so it can never double-count.
+async function decideLunchOverride(id, approve) {
+  const s = allSessions.find(x => x.id === id);
+  if (!s) return;
+  const name = prompt(`${approve ? 'Approve' : 'Deny'} working through lunch for ${s['Student Name'] || 'this student'} on ${formatDate(s['Session Date'])}.\nEnter your name (Preceptor/Coordinator):`);
+  if (!name) return;
+  const c = calcSessionHours(s['Session Date'], s['Start Time'], s['End Time']);
+  const fields = { 'Lunch Override': approve ? 'Approved' : 'Denied', 'Lunch Override By': name };
+  if (c.ok) fields['Hours This Session'] = approve && c.lunchApplies ? c.fullHours : c.hours;
+  else if (approve && !confirm("This session's times don't match current clinic hours, so hours can't be recalculated. Approve anyway without changing the hours?")) return;
+  const res = await airtableRequest('PATCH', `/${id}`, { fields });
+  if (res) await loadSessions();
 }
 
 async function denySession(id) {
@@ -2852,7 +2898,8 @@ function addRequestRow() {
     </div>
     <div class="form-group"><label>Arrival *</label><input type="time" id="req-start-${i}" value="08:00" /></div>
     <div class="form-group"><label>Departure *</label><input type="time" id="req-end-${i}" value="17:00" /></div>
-    <div class="form-group"><label>Hours</label><input type="number" id="req-hours-${i}" step="0.5" /></div>
+    <div class="form-group"><label>Hours (calculated)</label><input type="number" id="req-hours-${i}" step="0.5" readonly tabindex="-1" style="background:var(--gray-50)" /><div id="req-hours-note-${i}" style="font-size:11px;color:var(--text-muted);margin-top:3px"></div></div>
+    <div class="form-group full" id="req-lunch-wrap-${i}" style="display:none"><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="req-skiplunch-${i}" style="width:auto" /> Working through lunch (+0.5 hr, needs staff approval)</label></div>
     <div class="form-group full"><label>Clinical Focus (optional)</label><input type="text" id="req-focus-${i}" /></div>
     <button type="button" class="btn btn-danger btn-sm" style="margin-top:4px" onclick="removeRequestRow(${i})">✕ Remove this date</button>
   `;
@@ -2938,6 +2985,16 @@ function renderRequestError(data) {
       }
     });
   }
+  if (Array.isArray(data.hoursErrors) && data.hoursErrors.length) {
+    const msg = e => e.reason === 'closed' ? `${formatDate(e.date)} — the clinic is closed that day`
+      : e.reason === 'outside' ? `${formatDate(e.date)} — times must be within clinic hours (${fmtTime12(e.open)}–${fmtTime12(e.close)})`
+      : `${formatDate(e.date)} — departure must be after arrival`;
+    lines.push(`<div style="margin-top:${lines.length ? '8px' : '0'}"><strong>Clinic hours:</strong> ${data.hoursErrors.map(msg).join('; ')}.</div>`);
+    const bad = new Set(data.hoursErrors.map(e => e.date));
+    requestFormDateRows().forEach(r => {
+      if (r.date && bad.has(r.date)) { const input = document.getElementById(r.dateId); if (input) input.style.borderColor = '#dc2626'; }
+    });
+  }
   if (Array.isArray(data.fullDates) && data.fullDates.length) {
     lines.push(`<div style="margin-top:${lines.length ? '8px' : '0'}"><strong>Fully booked:</strong> ${data.fullDates.map(d => formatDate(d)).join(', ')} ${data.capacityLimit ? '(' + data.capacityLimit + ' students that day)' : '(no seats left)'}. Choose ${data.fullDates.length === 1 ? 'a different date' : 'different dates'} below.</div>`);
     const fullSet = new Set(data.fullDates);
@@ -2968,7 +3025,7 @@ async function submitRequest() {
     date: document.getElementById('req-date').value,
     start: document.getElementById('req-start').value,
     end: document.getElementById('req-end').value,
-    hours: document.getElementById('req-hours').value,
+    skipLunch: !!document.getElementById('req-skiplunch')?.checked,
     focus: document.getElementById('req-focus').value,
     notes: document.getElementById('req-notes').value
   }];
@@ -2978,7 +3035,7 @@ async function submitRequest() {
       date: document.getElementById(`req-date-${i}`).value,
       start: document.getElementById(`req-start-${i}`).value,
       end: document.getElementById(`req-end-${i}`).value,
-      hours: document.getElementById(`req-hours-${i}`).value,
+      skipLunch: !!document.getElementById(`req-skiplunch-${i}`)?.checked,
       focus: document.getElementById(`req-focus-${i}`).value,
       notes: ''
     });
@@ -2986,6 +3043,13 @@ async function submitRequest() {
 
   const validRows = rows.filter(r => r.date && r.start && r.end);
   if (validRows.length === 0) { alert('Please fill in at least one date, arrival time, and departure time.'); return; }
+  // Same clinic-hours rules the server enforces — catch problems before sending.
+  const badHours = validRows.map(r => ({ r, c: calcSessionHours(r.date, r.start, r.end) })).filter(x => !x.c.ok);
+  if (badHours.length) {
+    clearRequestErrors();
+    renderRequestError({ hoursErrors: badHours.map(x => ({ date: x.r.date, reason: x.c.reason, open: x.c.window?.open, close: x.c.window?.close })) });
+    return;
+  }
 
   // Fresh evaluation on every attempt — a resubmit after fixing dates
   // shouldn't still show yesterday's error highlighting.
@@ -3041,7 +3105,10 @@ async function submitRequest() {
     const staffRotationSel = document.getElementById('req-staff-rotation');
     const staffRotationId = staffRotationSel && !staffRotationSel.disabled ? staffRotationSel.value : '';
     const records = validRows.map(r => {
-      const hrs = parseFloat(r.hours) || calcHours(r.start, r.end);
+      const c = calcSessionHours(r.date, r.start, r.end);
+      // Staff entering a session can grant the lunch override directly.
+      const lunch = r.skipLunch && c.lunchApplies;
+      const hrs = lunch ? c.fullHours : c.hours;
       const fields = {
         'Session Name': `${name} — ${formatDate(r.date)}`,
         'Student Name': name, 'Student Email': email,
@@ -3053,6 +3120,7 @@ async function submitRequest() {
         'Total Hours Required': total,
         'Approval Status': override ? 'Approved' : 'Pending'
       };
+      if (lunch) { fields['Lunch Override'] = 'Approved'; fields['Lunch Override By'] = override ? override.name : 'Staff'; }
       if (pickedStudentId) fields['Student ID (Airtable)'] = pickedStudentId;
       if (staffRotationId) fields['Rotation'] = [staffRotationId];
       if (override) {
@@ -3088,6 +3156,9 @@ function clearRequestForm() {
     const el = document.getElementById(id);
     if(el) el.value = id === 'req-start' ? '08:00' : id === 'req-end' ? '17:00' : '';
   });
+  const sl = document.getElementById('req-skiplunch'); if (sl) sl.checked = false;
+  const lw = document.getElementById('req-lunch-wrap'); if (lw) lw.style.display = 'none';
+  const hn = document.getElementById('req-hours-note'); if (hn) hn.textContent = '';
   const picker = document.getElementById('req-student-picker');
   if (picker) picker.value = '';
   populateStaffRotationPicker('req', null);
@@ -3125,7 +3196,7 @@ function setRequestModalLocked(locked) {
 function openStaffRequestModal(prefillDate) {
   clearRequestForm();
   setRequestModalLocked(false);
-  if (prefillDate) document.getElementById('req-date').value = prefillDate;
+  if (prefillDate) { document.getElementById('req-date').value = prefillDate; applyClinicWindowToRow(''); }
   openModal('request-modal');
 }
 
@@ -3272,9 +3343,9 @@ function renderStudentOpenDates() {
     ${list.length > 10 ? `<div style="margin-top:8px"><a href="javascript:void(0)" onclick="_openDatesShowAll=!_openDatesShowAll;renderStudentOpenDates()" style="font-size:13px;color:var(--blue-dark);font-weight:600">${_openDatesShowAll ? 'Show fewer' : `Show all ${list.length} available days`}</a></div>` : ''}
   </div>`;
 }
-// Scheduling aid only — an estimate at 8 hrs/day. Never limits what a student
-// can request (some students do 8.5–9 hr days).
-const PLAN_HOURS_PER_DAY = 8;
+// Scheduling aid only — an estimate at a full Mon–Thu day (8 AM–5 PM minus
+// lunch). Actual hours per request come from calcSessionHours().
+const PLAN_HOURS_PER_DAY = 8.5;
 function schedulingPlanCard(r, availDays, multi) {
   if (typeof r['Hours Goal'] !== 'number') return '';
   const h = computeRotationHours(r, window._studentTrackerSessions || []);
@@ -3298,10 +3369,7 @@ function requestOpenDate(ds, rotId) {
   openStudentRequestModal(ds);
   const sel = document.getElementById('req-rotation');
   if (sel && [...sel.options].some(o => o.value === rotId)) { sel.value = rotId; updateRotationHint(); }
-  const dow = new Date(ds + 'T12:00:00').getDay();
-  if (dow === 5) { document.getElementById('req-start').value = '10:00'; document.getElementById('req-end').value = '15:00'; }
-  const hrs = document.getElementById('req-hours');
-  if (hrs && !hrs.value) hrs.value = calcHours(document.getElementById('req-start').value, document.getElementById('req-end').value);
+  applyClinicWindowToRow('');
   ['req-date', 'req-start', 'req-end'].forEach(id => document.getElementById(id).dispatchEvent(new Event('change', { bubbles: true })));
 }
 
@@ -3449,8 +3517,8 @@ function requestHoursTotal() {
   return rows.reduce((sum, r) => {
     const date = document.getElementById(r.d)?.value;
     if (!date) return sum;
-    const typed = parseFloat(document.getElementById(r.h)?.value);
-    return sum + (typed || calcHours(document.getElementById(r.s)?.value, document.getElementById(r.e)?.value) || 0);
+    const c = calcSessionHours(date, document.getElementById(r.s)?.value, document.getElementById(r.e)?.value);
+    return sum + (c.ok ? c.hours : 0);
   }, 0);
 }
 function updateRequestHoursPreview() {
@@ -3468,7 +3536,58 @@ function updateRequestHoursPreview() {
   el.style.background = over ? '#FFF3D6' : 'var(--blue-light)';
   el.style.color = over ? '#7A4A00' : 'var(--blue-dark)';
 }
-document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#request-modal')) updateRequestHoursPreview(); });
+// ── CLINIC-HOURS AUTO-FILL ──
+// Picking a date fills arrival/departure with that day's clinic hours; the
+// hours box is read-only and always recalculated (minus lunch on 5+ hr days).
+function requestRowSuffix(el) {
+  const m = /^req-(?:date|start|end|skiplunch)(-\d+)?$/.exec(el.id || '');
+  return m ? (m[1] || '') : null;
+}
+function applyClinicWindowToRow(sfx) {
+  const date = document.getElementById('req-date' + sfx)?.value;
+  const win = date ? clinicWindowFor(date) : null;
+  if (win) {
+    document.getElementById('req-start' + sfx).value = win.open;
+    document.getElementById('req-end' + sfx).value = win.close;
+  }
+  recalcRequestRow(sfx);
+}
+function recalcRequestRow(sfx) {
+  const date = document.getElementById('req-date' + sfx)?.value;
+  const start = document.getElementById('req-start' + sfx), end = document.getElementById('req-end' + sfx);
+  const hrs = document.getElementById('req-hours' + sfx), note = document.getElementById('req-hours-note' + sfx);
+  const lunchWrap = document.getElementById('req-lunch-wrap' + sfx), lunch = document.getElementById('req-skiplunch' + sfx);
+  if (!hrs) return;
+  const win = date ? clinicWindowFor(date) : null;
+  if (start && end) {
+    start.min = win ? win.open : ''; start.max = win ? win.close : '';
+    end.min = win ? win.open : ''; end.max = win ? win.close : '';
+  }
+  if (!date) { hrs.value = ''; if (note) note.textContent = ''; if (lunchWrap) lunchWrap.style.display = 'none'; return; }
+  const c = calcSessionHours(date, start?.value, end?.value);
+  if (!c.ok) {
+    hrs.value = '';
+    if (note) { note.style.color = '#dc2626'; note.textContent = c.reason === 'closed' ? 'Clinic closed this day' : c.reason === 'outside' ? `Clinic hours: ${fmtTime12(c.window.open)}–${fmtTime12(c.window.close)}` : 'Departure must be after arrival'; }
+    if (lunchWrap) lunchWrap.style.display = 'none';
+    return;
+  }
+  if (lunchWrap) lunchWrap.style.display = c.lunchApplies ? '' : 'none';
+  if (lunch && !c.lunchApplies) lunch.checked = false;
+  hrs.value = c.hours;
+  if (note) {
+    note.style.color = '';
+    note.textContent = c.lunchApplies
+      ? (lunch && lunch.checked ? `${c.hours} hrs now; ${c.fullHours} if lunch override is approved` : `Includes 30-min lunch break`)
+      : 'No lunch break (5 hrs or less)';
+  }
+}
+document.addEventListener('change', e => {
+  if (!e.target.closest || !e.target.closest('#request-modal')) return;
+  const sfx = requestRowSuffix(e.target);
+  if (sfx === null) return;
+  if (/^req-date/.test(e.target.id)) applyClinicWindowToRow(sfx); else recalcRequestRow(sfx);
+});
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#request-modal')) { const sfx = requestRowSuffix(e.target); if (sfx !== null && !/^req-date/.test(e.target.id)) recalcRequestRow(sfx); updateRequestHoursPreview(); } });
 document.addEventListener('change', e => { if (e.target.closest && e.target.closest('#request-modal')) updateRequestHoursPreview(); });
 
 // Fetches every Rotation linked to this student once (used for both the
@@ -3810,7 +3929,7 @@ async function lookupStudent() {
       </div>
       <div class="session-info">
         <div class="session-title">${s['Clinical Focus'] || 'Clinical session'}</div>
-        <div class="session-sub">${s['Start Time'] || '—'} – ${s['End Time'] || '—'} &nbsp;·&nbsp; ${s['Hours This Session'] || '?'} hrs</div>
+        <div class="session-sub">${s['Start Time'] || '—'} – ${s['End Time'] || '—'} &nbsp;·&nbsp; ${s['Hours This Session'] || '?'} hrs${s['Lunch Override'] === 'Requested' ? ' &nbsp;·&nbsp; 🍽 Working through lunch — awaiting approval' : s['Lunch Override'] === 'Approved' ? ' &nbsp;·&nbsp; 🍽 Working through lunch approved' : s['Lunch Override'] === 'Denied' ? ' &nbsp;·&nbsp; 🍽 Lunch break kept' : ''}</div>
         ${approvedIndicator}
         ${signedOff}
         ${s['Preceptor Notes'] ? `<div style="font-size:11px;color:var(--text-muted);margin-top:4px;font-style:italic">Preceptor note: ${s['Preceptor Notes']}</div>` : ''}
@@ -4312,6 +4431,8 @@ async function loadCapacityLimit() {
     const v = rec.fields && rec.fields['Daily Capacity Limit'];
     if (typeof v === 'number' && v > 0) capacityLimit = v;
     capacityOverrides = parseCapacityOverrides(rec.fields && rec.fields['Capacity Overrides']);
+    clinicHours = parseClinicHours(rec.fields && rec.fields['Clinic Hours']);
+    renderClinicHoursEditor();
     renderCapacityOverrides();
     const input = document.getElementById('capacity-limit');
     if (input) input.value = capacityLimit;
@@ -4322,6 +4443,120 @@ async function loadCapacityLimit() {
     console.error('Could not load capacity limit', e);
   }
 }
+// ══════════════════════════════════════════════════════════════
+// CLINIC HOURS — same rules as netlify/functions/lib/clinic-hours.mts
+// ══════════════════════════════════════════════════════════════
+// Settings "Clinic Hours", one per line: "Mon | 08:00-17:00", "Sat | closed",
+// or a date exception "2026-12-24 | 08:00-12:00". Session hours = time on
+// site minus a 30-min lunch when that's over 5 hours. Working through lunch
+// (+0.5) only counts once staff approve it.
+const CLINIC_DEFAULT_WEEK = { 0: null, 1: { open: '08:00', close: '17:00' }, 2: { open: '08:00', close: '17:00' }, 3: { open: '08:00', close: '17:00' }, 4: { open: '08:00', close: '17:00' }, 5: { open: '10:00', close: '15:00' }, 6: null };
+const LUNCH_MINUTES = 30, LUNCH_THRESHOLD_MINUTES = 300;
+let clinicHours = { weekdays: { ...CLINIC_DEFAULT_WEEK }, dates: {} };
+function toMinutes(t) { const m = /^(\d{1,2}):(\d{2})/.exec((t || '').trim()); return m ? +m[1] * 60 + +m[2] : NaN; }
+function fmtTime12(t) {
+  const m = toMinutes(t); if (isNaN(m)) return t || '';
+  const h = Math.floor(m / 60), mm = m % 60;
+  return `${h % 12 || 12}${mm ? ':' + String(mm).padStart(2, '0') : ''} ${h < 12 ? 'AM' : 'PM'}`;
+}
+function parseClinicWindow(v) {
+  const s = (v || '').trim().toLowerCase();
+  if (s === 'closed') return null;
+  const m = /^(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/.exec(s);
+  if (!m || toMinutes(m[2]) <= toMinutes(m[1])) return undefined;
+  return { open: m[1].padStart(5, '0'), close: m[2].padStart(5, '0') };
+}
+function parseClinicHours(text) {
+  const out = { weekdays: { ...CLINIC_DEFAULT_WEEK }, dates: {} };
+  (text || '').split('\n').forEach(line => {
+    const [k, v] = line.split('|').map(x => (x || '').trim());
+    if (!k) return;
+    const w = parseClinicWindow(v);
+    if (w === undefined) return;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(k)) out.dates[k] = w;
+    else { const i = WEEKDAY_NAMES.findIndex(d => d.toLowerCase() === k.slice(0, 3).toLowerCase()); if (i >= 0) out.weekdays[i] = w; }
+  });
+  return out;
+}
+function formatClinicHours(ch) {
+  const f = w => w ? `${w.open}-${w.close}` : 'closed';
+  const lines = [];
+  for (let i = 0; i < 7; i++) lines.push(`${WEEKDAY_NAMES[i]} | ${f(ch.weekdays[i])}`);
+  Object.keys(ch.dates).sort().forEach(d => lines.push(`${d} | ${f(ch.dates[d])}`));
+  return lines.join('\n');
+}
+function clinicWindowFor(date) {
+  if (date in clinicHours.dates) return clinicHours.dates[date];
+  return clinicHours.weekdays[new Date(date + 'T12:00:00').getDay()] ?? null;
+}
+function calcSessionHours(date, start, end) {
+  const win = clinicWindowFor(date);
+  if (!win) return { ok: false, reason: 'closed', window: null };
+  const s = toMinutes(start), e = toMinutes(end);
+  if (isNaN(s) || isNaN(e) || e <= s) return { ok: false, reason: 'invalid', window: win };
+  if (s < toMinutes(win.open) || e > toMinutes(win.close)) return { ok: false, reason: 'outside', window: win };
+  const span = e - s, lunchApplies = span > LUNCH_THRESHOLD_MINUTES;
+  const r = m => Math.round(m / 60 * 100) / 100;
+  return { ok: true, hours: r(lunchApplies ? span - LUNCH_MINUTES : span), fullHours: r(span), lunchApplies };
+}
+async function saveClinicHours(ch) {
+  if (!settingsRecordId) { alert('Settings not loaded yet — please try again in a moment.'); return false; }
+  const res = await atWrite(STUDENTS_BASE_ID, SETTINGS_TABLE_ID, 'PATCH', `/${settingsRecordId}`, { fields: { 'Clinic Hours': formatClinicHours(ch) } });
+  if (!res) return false;
+  clinicHours = ch;
+  renderClinicHoursEditor();
+  return true;
+}
+function renderClinicHoursEditor() {
+  const wk = document.getElementById('clinic-hours-week');
+  if (wk) wk.innerHTML = [1, 2, 3, 4, 5, 6, 0].map(i => {
+    const w = clinicHours.weekdays[i];
+    const c = w ? calcSessionHours('2000-01-0' + (2 + ((i + 6) % 7)), w.open, w.close) : null; // 2000-01-03 is a Monday
+    return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;font-size:13px;flex-wrap:wrap">
+      <div style="width:42px;font-weight:600">${WEEKDAY_NAMES[i]}</div>
+      <label style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="ch-open-${i}" ${w ? 'checked' : ''} style="width:auto" onchange="document.getElementById('ch-times-${i}').style.visibility=this.checked?'visible':'hidden'" /> Open</label>
+      <span id="ch-times-${i}" style="display:flex;gap:6px;align-items:center;visibility:${w ? 'visible' : 'hidden'}">
+        <input type="time" id="ch-from-${i}" value="${w ? w.open : '08:00'}" style="width:110px" /> to
+        <input type="time" id="ch-to-${i}" value="${w ? w.close : '17:00'}" style="width:110px" />
+        <span style="color:var(--text-muted);font-size:12px">${c && c.ok ? c.hours + ' hrs' + (c.lunchApplies ? ' after lunch' : '') : ''}</span>
+      </span></div>`;
+  }).join('');
+  const list = document.getElementById('clinic-hours-dates');
+  if (!list) return;
+  const ds = Object.keys(clinicHours.dates).sort();
+  list.innerHTML = ds.length ? ds.map(d => {
+    const w = clinicHours.dates[d];
+    return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--gray-50);border-radius:6px;margin-bottom:6px;font-size:13px">
+      <div><strong>${formatDate(d)}</strong> — ${w ? fmtTime12(w.open) + '–' + fmtTime12(w.close) : 'Closed'}</div>
+      <button class="btn btn-danger btn-sm" onclick="removeClinicDate('${d}')">Remove</button></div>`;
+  }).join('') : '<p style="font-size:13px;color:var(--text-muted)">No special hours set.</p>';
+}
+async function saveClinicWeek() {
+  const weekdays = {};
+  for (let i = 0; i < 7; i++) {
+    if (!document.getElementById('ch-open-' + i).checked) { weekdays[i] = null; continue; }
+    const open = document.getElementById('ch-from-' + i).value, close = document.getElementById('ch-to-' + i).value;
+    if (!open || !close || toMinutes(close) <= toMinutes(open)) { alert(`${WEEKDAY_NAMES[i]}: closing time must be after opening time.`); return; }
+    weekdays[i] = { open, close };
+  }
+  if (!(await saveClinicHours({ weekdays, dates: { ...clinicHours.dates } }))) return;
+  const el = document.getElementById('clinic-hours-saved');
+  el.style.display = 'inline'; setTimeout(() => el.style.display = 'none', 2000);
+}
+async function addClinicDate() {
+  const d = document.getElementById('ch-date').value;
+  const closed = document.getElementById('ch-date-closed').checked;
+  const open = document.getElementById('ch-date-from').value, close = document.getElementById('ch-date-to').value;
+  if (!d) { alert('Pick a date.'); return; }
+  if (!closed && (!open || !close || toMinutes(close) <= toMinutes(open))) { alert('Closing time must be after opening time.'); return; }
+  const ok = await saveClinicHours({ weekdays: { ...clinicHours.weekdays }, dates: { ...clinicHours.dates, [d]: closed ? null : { open, close } } });
+  if (ok) document.getElementById('ch-date').value = '';
+}
+async function removeClinicDate(d) {
+  const dates = { ...clinicHours.dates }; delete dates[d];
+  await saveClinicHours({ weekdays: { ...clinicHours.weekdays }, dates });
+}
+
 // Per-day limits live in the Settings "Capacity Overrides" field, one per
 // line: "Tue | 6" (every Tuesday) or "2026-11-20 | 8" (that date). A date
 // wins over its weekday, which wins over the Daily Capacity Limit default.
@@ -5792,7 +6027,7 @@ SCHEDULING YOUR DAYS
 
 Our default clinical hours are Monday through Friday:
 
-- Monday – Thursday: 8:00 AM – 5:00 PM (8 clinical hours, not counting breaks)
+- Monday – Thursday: 8:00 AM – 5:00 PM (8.5 clinical hours, after a 30-min lunch)
 
 - Friday: 10:00 AM – 3:00 PM (5 clinical hours)
 
@@ -6125,7 +6360,7 @@ YOUR FIRST DAY
 
 - TMM's dress code is business casual.
 
-- Clinical hours: Monday – Thursday 8:00 AM – 5:00 PM (8 hrs) · Friday 10:00 AM – 3:00 PM (5 hrs).
+- Clinical hours: Monday – Thursday 8:00 AM – 5:00 PM (8.5 hrs after lunch) · Friday 10:00 AM – 3:00 PM (5 hrs).
 
 
 ─────────────────────────────

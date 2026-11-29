@@ -1,4 +1,5 @@
 import type { Context, Config } from "@netlify/functions";
+import { parseClinicHours, calcSessionHours, WEEKDAYS } from "./lib/clinic-hours.mts";
 
 const SESSIONS_BASE_ID = "appf6D9Nbhb5Wg43L";
 const SESSIONS_TABLE_ID = "tblBC5TiAa8VEII9d";
@@ -50,14 +51,6 @@ function pickCurrentRotation(rotations: any[]): any | null {
   return sorted[0];
 }
 
-function calcHours(start: string, end: string): number {
-  if (!start || !end) return 0;
-  const [sh, sm] = start.split(":").map(Number);
-  const [eh, em] = end.split(":").map(Number);
-  const mins = eh * 60 + em - (sh * 60 + sm);
-  return mins > 0 ? Math.round((mins / 60) * 100) / 100 : 0;
-}
-
 function fmtDate(d: string): string {
   if (!d) return "";
   const dt = new Date(d + "T00:00:00");
@@ -100,6 +93,42 @@ export default async (req: Request, context: Context) => {
   const token = Netlify.env.get("AIRTABLE_TOKEN");
   if (!token) {
     return new Response(JSON.stringify({ error: "Server is missing AIRTABLE_TOKEN. Set it in Netlify Site settings > Environment variables." }), { status: 500 });
+  }
+
+  // Hours are always worked out here from the clinic's hours for that day —
+  // never taken from the client — so a student can't book more time than
+  // the clinic is open. Times outside clinic hours, or a closed day, are
+  // rejected so the student can fix just those rows.
+  let clinicHoursText = "";
+  try {
+    const chResp = await fetch(`https://api.airtable.com/v0/${STUDENTS_BASE_ID}/${SETTINGS_TABLE_ID}?maxRecords=1&fields[]=${encodeURIComponent("Clinic Hours")}`, { headers: { Authorization: `Bearer ${token}` } });
+    const chData: any = await chResp.json();
+    if (!chResp.ok) throw new Error("settings");
+    clinicHoursText = chData?.records?.[0]?.fields?.["Clinic Hours"] || "";
+  } catch {
+    return new Response(JSON.stringify({ error: "We couldn't load the clinic hours just now. Please try again in a moment." }), { status: 502 });
+  }
+  const clinicHours = parseClinicHours(clinicHoursText);
+  const hoursErrors: { date: string; reason: string; open?: string; close?: string }[] = [];
+  validRows.forEach((r: any) => {
+    const c = calcSessionHours(clinicHours, (r.date || "").toString(), (r.start || "").toString(), (r.end || "").toString());
+    if (!c.ok) {
+      hoursErrors.push({ date: r.date, reason: c.reason, open: c.window?.open, close: c.window?.close });
+      return;
+    }
+    r._hours = c.hours;
+    // Working through lunch only applies on days long enough to have one.
+    r._lunchOverride = !!r.skipLunch && c.lunchApplies;
+  });
+  if (hoursErrors.length) {
+    const lines = hoursErrors.map((e) =>
+      e.reason === "closed"
+        ? `${fmtDate(e.date)}: the clinic is closed (${WEEKDAYS[new Date(e.date + "T12:00:00Z").getUTCDay()]}).`
+        : e.reason === "outside"
+        ? `${fmtDate(e.date)}: times must be within clinic hours (${e.open}–${e.close}).`
+        : `${fmtDate(e.date)}: departure must be after arrival.`
+    );
+    return new Response(JSON.stringify({ error: lines.join(" "), hoursErrors }), { status: 422 });
   }
 
   // Resolve the Student record for this email, then the Rotation (within
@@ -220,7 +249,7 @@ export default async (req: Request, context: Context) => {
   if (rotationHoursGoal != null) {
     hoursCap = Math.round(rotationHoursGoal * 1.1 * 100) / 100;
     hoursRequested = validRows.reduce(
-      (sum: number, r: any) => sum + (Number(r.hours) || calcHours((r.start || "").toString(), (r.end || "").toString())),
+      (sum: number, r: any) => sum + (r._hours || 0),
       0
     );
     try {
@@ -402,7 +431,7 @@ export default async (req: Request, context: Context) => {
     const date = (r.date || "").toString();
     const start = (r.start || "").toString();
     const end = (r.end || "").toString();
-    const hrs = Number(r.hours) || calcHours(start, end);
+    const hrs = r._hours;
     return {
       fields: {
         "Session Name": `${studentName} — ${fmtDate(date)}`,
@@ -417,6 +446,7 @@ export default async (req: Request, context: Context) => {
         "Student Notes": (r.notes || "").toString().trim(),
         "Total Hours Required": effectiveTotalHours,
         "Approval Status": "Pending",
+        ...(r._lunchOverride ? { "Lunch Override": "Requested" } : {}),
         ...(studentRecordId ? { "Student ID (Airtable)": studentRecordId } : {}),
         ...(rotationRecordId ? { "Rotation": [rotationRecordId] } : {}),
       },

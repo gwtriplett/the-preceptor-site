@@ -29,7 +29,7 @@ Use these rules when writing the student "How To Use the Scheduler" guide. Do no
 - Only **Completed** hours count toward required rotation hours.
 - **Response time:** Coordinator responds to Pending requests within **2 business days**. No reply after 2 business days = follow up. Silence is not a denial.
 - **Makeup window:** missed hours may be made up up to **1 business day** after the rotation's official end date. After that, the rotation is closed.
-- **Partial days:** a full day is expected. Finishing fewer than 8 hours (late arrival / early leave) needs **preceptor approval in advance**, or the partial day may not count.
+- **Partial days:** a full day is expected, but a student may schedule a shorter day (later arrival / earlier departure, within clinic hours). The scheduler credits only the scheduled time, so no extra approval is needed.
 
 ## 4. Payment & Access
 - No hour requests until the rotation's preceptor fee is **paid in full**.
@@ -40,10 +40,11 @@ Use these rules when writing the student "How To Use the Scheduler" guide. Do no
 - Slots are **first come, first served**. Submitting a request does not guarantee the slot — it still must be Approved.
 - Availability depends on: preceptor availability, clinic holidays/closures, clinic business hours, and staffing.
 - Request early for the best chance at preferred dates.
-- Daily limit: **up to 8–8.5 hours per day**.
+- Daily hours: **calculated automatically** from that day's clinic hours, minus a 30-min lunch on any day longer than 5 hours (Mon–Thu full day = 8.5 hrs; Fri = 5 hrs). Working through lunch = 9 hrs, only with staff (coordinator or preceptor) approval; until approved the day counts as 8.5.
+- Times must be inside clinic hours; closed days can't be requested.
 - Students **cannot schedule more total hours than they purchased** for the rotation.
 
-Clinic hours: Mon–Thu 8:00 AM–5:00 PM (8-hour days); Fri 10:00 AM–3:00 PM (5-hour day).
+**Clinic hours:** Monday–Thursday 8:00 AM–5:00 PM (8.5 clinical hours after a 30-min lunch) and Friday 10:00 AM–3:00 PM (5 hours, no lunch deducted). The coordinator may adjust hours for specific dates; the scheduler always uses the current hours.
 
 ## 6. Cancellations by the Student
 - **Every cancellation requires written notice**, given either by email to coordinator@thepreceptorsite.com **or** through the scheduler (the **Request cancellation** button).
