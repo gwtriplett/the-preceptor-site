@@ -2911,7 +2911,7 @@ function populateStudentPicker(prefix) {
   if (!sel) return;
   const current = sel.value;
   sel.innerHTML = '<option value="">+ New / Manual Entry…</option>' +
-    studentDirectory.filter(isSchedulableStudent).map(s => `<option value="${s.id}">${s['Student Name'] || 'Unnamed'}${s['Semester / Quarter'] ? ' (' + s['Semester / Quarter'] + ')' : ''}</option>`).join('');
+    studentDirectory.filter(isSchedulableStudent).map(s => `<option value="${s.id}">${s['Student Name'] || 'Unnamed'}${s['Student ID'] ? ' (' + s['Student ID'] + ')' : ''}</option>`).join('');
   sel.value = current;
 }
 
@@ -2936,7 +2936,7 @@ function onStudentPicked(prefix) {
   document.getElementById(`${prefix}-name`).value = s['Student Name'] || '';
   if (document.getElementById(`${prefix}-email`)) document.getElementById(`${prefix}-email`).value = s['Email'] || '';
   document.getElementById(`${prefix}-uni`).value = s['University / College'] || '';
-  if (document.getElementById(`${prefix}-total`)) document.getElementById(`${prefix}-total`).value = s['Total Hours Required'] || '';
+  if (document.getElementById(`${prefix}-total`)) document.getElementById(`${prefix}-total`).value = '';
   populateStaffRotationPicker(prefix, s);
 }
 
@@ -2985,6 +2985,14 @@ async function populateStaffRotationPicker(prefix, studentRecord) {
       const selected = preferred && r.id === preferred.id ? ' selected' : '';
       return `<option value="${r.id}"${selected}>${r['Course Name'] || 'Rotation'} — ${r['Semester / Quarter'] || ''} (${start} – ${end})${status}</option>`;
     }).join('');
+  // Hours goal comes from the chosen rotation, not the Students record.
+  const syncGoal = () => {
+    const r = rotations.find(x => x.id === sel.value);
+    const totalEl = document.getElementById(`${prefix}-total`);
+    if (totalEl && r && r['Hours Goal'] != null) totalEl.value = r['Hours Goal'];
+  };
+  sel.onchange = syncGoal;
+  syncGoal();
 }
 
 // ── MULTI-DATE ROWS (add several sessions for one student at once) ──
@@ -3961,7 +3969,7 @@ async function lookupStudent() {
   const rotation = pickCurrentRotation(rotations);
   const totalReq = (rotation && typeof rotation['Hours Goal'] === 'number')
     ? rotation['Hours Goal']
-    : (studentRecord['Total Hours Required'] || 0);
+    : 0;
 
   // The tracker counts each rotation's own linked Sessions — some are tagged
   // to an older Students record and aren't in the email/ID-matched list above.
