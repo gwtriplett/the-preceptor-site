@@ -495,6 +495,7 @@
   /* Cert download */
   .cert-download-card { background:var(--teal-light); border:1px solid #5DCAA5; border-radius:var(--radius); padding:14px 18px; display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
 
+.student-mode .req-focus-extra { display: none; }
 </style>
 </head>
 <body>
@@ -812,7 +813,7 @@
       <div class="form-group full" id="req-lunch-wrap" style="display:none">
         <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="req-skiplunch" style="width:auto" /> I'm working through my 30-min lunch (+0.5 hr, needs staff approval)</label>
       </div>
-      <div class="form-group full">
+      <div class="form-group full" id="req-focus-group">
         <label>Clinical Focus / What you hope to work on</label>
         <textarea id="req-focus" placeholder="e.g. Chronic disease management, women's health, medication review..."></textarea>
       </div>
@@ -3140,7 +3141,7 @@ function addRequestRow() {
     <div class="form-group"><label>Departure *</label><input type="time" id="req-end-${i}" value="17:00" /></div>
     <div class="form-group"><label>Hours (calculated)</label><input type="number" id="req-hours-${i}" step="0.5" readonly tabindex="-1" style="background:var(--gray-50)" /><div id="req-hours-note-${i}" style="font-size:11px;color:var(--text-muted);margin-top:3px"></div></div>
     <div class="form-group full" id="req-lunch-wrap-${i}" style="display:none"><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="req-skiplunch-${i}" style="width:auto" /> Working through lunch (+0.5 hr, needs staff approval)</label></div>
-    <div class="form-group full"><label>Clinical Focus (optional)</label><input type="text" id="req-focus-${i}" /></div>
+    <div class="form-group full req-focus-extra"><label>Clinical Focus (optional)</label><input type="text" id="req-focus-${i}" /></div>
     <button type="button" class="btn btn-danger btn-sm" style="margin-top:4px" onclick="removeRequestRow(${i})">✕ Remove this date</button>
   `;
   container.appendChild(div);
@@ -3427,6 +3428,10 @@ function setRequestModalLocked(locked) {
   // so those staff-entry boxes are hidden (still filled in for the submit).
   const fields = document.getElementById('req-student-fields');
   if (fields) fields.style.display = locked ? 'none' : '';
+  // Students aren't asked for a clinical focus.
+  const focusGroup = document.getElementById('req-focus-group');
+  if (focusGroup) focusGroup.style.display = locked ? 'none' : '';
+  document.getElementById('req-rows-container')?.classList.toggle('student-mode', locked);
   const txt = (id, student, staff) => { const el = document.getElementById(id); if (el) el.textContent = locked ? student : staff; };
   txt('req-modal-title', 'Request clinical days', 'Add Clinical Session(s)');
   txt('req-date-label', 'Date *', 'Requested Date *');
