@@ -1029,6 +1029,9 @@
       <button class="btn btn-teal btn-sm" onclick="studentDownloadCert()">Request my letter</button>
     </div>
 
+    <div id="s-finished-banner" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:8px;background:#EEF6EE;border:1px solid #B9DDB9;font-size:13.5px">
+      ✅ <strong>Your rotation has ended.</strong> You can still view your sessions and hours, request your completion letter, and message your coordinator. To come back for another rotation, go to Clinical Rotations → Request new rotation.
+    </div>
     <div id="s-reply-banner" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:8px;background:#FFF4E5;border:1px solid #F5C77E;font-size:13.5px;display:none;align-items:center;gap:10px;flex-wrap:wrap">
       <span>💬 <strong id="s-reply-banner-text">You have a new reply from your coordinator.</strong></span>
       <a href="javascript:void(0)" onclick="setPortalTab('message', document.querySelector('.portal-tab[onclick*=&quot;message&quot;]'))" style="margin-left:auto;color:var(--blue-dark);font-weight:700">View →</a>
@@ -1051,7 +1054,7 @@
           <button class="sess-view-btn active" data-view="mine" onclick="setSessionsView('mine')">📋 My Sessions <span class="sess-view-count" id="sess-view-mine-count"></span></button>
           <button class="sess-view-btn" data-view="open" onclick="setSessionsView('open')">📅 Available Dates <span class="sess-view-count" id="sess-view-open-count"></span></button>
         </div>
-        <button class="btn btn-primary btn-sm" onclick="openStudentRequestModal()">+ Request a session</button>
+        <button class="btn btn-primary btn-sm" id="s-request-btn" onclick="openStudentRequestModal()">+ Request a session</button>
       </div>
       <div id="student-open-dates" style="display:none"></div>
       <div id="student-sessions-list"></div>
@@ -1274,6 +1277,7 @@
         <option value="Resolved">Resolved</option>
         <option value="all">All</option>
       </select>
+      <label style="font-size:12px;color:var(--text-muted);display:flex;align-items:center;gap:4px"><input type="checkbox" class="show-archived-toggle" onchange="toggleShowArchived(this.checked)"> Show archived</label>
       <input type="search" id="msg-search" placeholder="Search student or text…" oninput="renderMessagesList()" style="padding:7px 10px;border:1px solid var(--gray-100);border-radius:6px;font-family:inherit;font-size:13px;width:220px" />
       <button class="btn btn-sm" onclick="renderMessagesPage()">↻ Refresh</button>
     </div>
@@ -1498,7 +1502,15 @@
   <div class="card" style="margin-bottom:16px">
     <div class="section-head"><span class="section-title">Student unavailability</span></div>
     <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px">Dates students have told you ahead of time they can't come in. Submitted from their portal.</p>
+    <label style="font-size:12px;color:var(--text-muted);display:block;margin-bottom:8px"><input type="checkbox" class="show-archived-toggle" onchange="toggleShowArchived(this.checked)"> Show archived</label>
     <div id="unavail-list"></div>
+  </div>
+
+  <!-- ARCHIVE FINISHED STUDENTS -->
+  <div class="card" style="margin-bottom:16px">
+    <div class="section-head"><span class="section-title">Archive finished students</span></div>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">When every rotation a student has is Completed, Withdrawn/Cancelled or Terminated, close them out: their messages and unavailability are archived and any future sessions are cancelled. Hours and history are kept.</p>
+    <div id="archive-sweep"></div>
   </div>
 
   <!-- RECURRING SESSIONS -->
@@ -2766,6 +2778,7 @@ async function loadStudentDirectory() {
     populateStudentPicker('req');
     populateStudentPicker('recur');
     loadStudentUnavailability();
+    renderArchiveSweep();
   } catch (e) {
     console.error('Could not load student directory', e);
   }
@@ -2838,7 +2851,14 @@ function renderSdmDupe(student) {
   const others = studentDirectory.filter(o => o.id !== student.id && !dupes.includes(o))
     .sort((a, b) => (a['Student Name'] || '').localeCompare(b['Student Name'] || ''));
   const label = o => `${escapeHtml(o['Student Name'] || '—')} (${escapeHtml(o['Student ID'] || 'no ID')})`;
-  el.innerHTML = `
+  const archiveBox = isArchivedStudent(student)
+    ? `<div style="background:var(--gray-50);border-radius:6px;padding:8px 10px;margin-bottom:8px">🗄 Archived on ${escapeHtml(formatDate(student['Archived On']))}. Hidden from pickers and lists.
+        <a href="javascript:void(0)" onclick="restoreStudent('${student.id}')" style="margin-left:6px;font-weight:600">Restore</a></div>`
+    : isFinishedStudent(student)
+      ? `<div style="background:#EEF6EE;border-radius:6px;padding:8px 10px;margin-bottom:8px">All of this student's rotations have ended.
+          <button class="btn btn-sm" style="margin-left:6px" onclick="closeOutStudent('${student.id}')">Close out &amp; archive</button></div>`
+      : '';
+  el.innerHTML = archiveBox + `
     ${dupes.length ? `<div style="background:#FFF3D6;color:#7A4A00;border-radius:6px;padding:8px 10px;margin-bottom:8px">⚠️ Looks like the same person as: ${dupes.map(label).join(', ')} (same phone or email).</div>` : ''}
     ${flag ? `<div style="background:#FFF3D6;color:#7A4A00;border-radius:6px;padding:8px 10px;margin-bottom:8px">Sign-up flagged a possible duplicate: ${escapeHtml(flag)}
       <a href="javascript:void(0)" onclick="clearPossibleDuplicate('${student.id}')" style="margin-left:6px;color:#7A4A00;font-weight:600">Not a duplicate — clear</a></div>` : ''}
@@ -2904,7 +2924,114 @@ async function mergeStudentInto(keepId, dupId) {
 }
 
 function isSchedulableStudent(s) {
-  return rotationsFor(s).some(isSchedulableRotation);
+  return !isArchivedStudent(s) && rotationsFor(s).some(isSchedulableRotation);
+}
+
+// ── ARCHIVE / CLOSE OUT ──
+// A student is "finished" when every rotation they have is Completed,
+// Withdrawn/Cancelled or Terminated. Closing out archives their messages and
+// unavailability, cancels any future sessions, and stamps Archived On.
+const ENDED_ROTATION_RE = /Completed|Withdrawn|Terminated/;
+function isEndedRotation(r) { return ENDED_ROTATION_RE.test((r && r['Pipeline Status']) || ''); }
+function isArchivedStudent(s) { return !!(s && s['Archived On']); }
+function isFinishedStudent(s) { const rs = rotationsFor(s); return rs.length > 0 && rs.every(isEndedRotation); }
+let showArchived = false;
+function toggleShowArchived(on) {
+  showArchived = !!on;
+  document.querySelectorAll('.show-archived-toggle').forEach(cb => { cb.checked = showArchived; });
+  try { renderMessagesList(); } catch (_) {}
+  try { loadStudentUnavailability(); } catch (_) {}
+  try { renderRotationsBoard(); } catch (_) {}
+}
+function studentSessions(s) {
+  const emails = splitEmailsClient(s['Email']);
+  const rots = new Set(s['Rotations'] || []);
+  return (allSessions || []).filter(x => x['Student ID (Airtable)'] === s.id
+    || (x['Student'] || []).includes(s.id)
+    || (x['Rotation'] || []).some(r => rots.has(r))
+    || (emails.length && emails.includes((x['Student Email'] || '').toLowerCase())));
+}
+async function patchMany(table, ids, fields) {
+  for (let i = 0; i < ids.length; i += 10) {
+    if (!(await atWrite(STUDENTS_BASE_ID, table, 'PATCH', '', { records: ids.slice(i, i + 10).map(id => ({ id, fields })) }))) throw new Error('Could not update ' + table);
+  }
+}
+function closeOutPlan(s) {
+  const today = isoDate(new Date());
+  const msgs = (allMessages || []).filter(m => !m['Archived'] && ((m['Student'] || []).includes(s.id)
+    || splitEmailsClient(s['Email']).includes((m['Student Email'] || '').toLowerCase())));
+  const unav = s['Student Unavailability'] || [];
+  const future = studentSessions(s).filter(x => (x['Session Date'] || '') >= today && ['Pending', 'Approved'].includes(x['Approval Status'] || 'Pending'));
+  return { msgs, unav, future };
+}
+async function closeOutStudent(studentId, opts = {}) {
+  const s = studentDirectory.find(x => x.id === studentId);
+  if (!s) return false;
+  if (!allMessages.length) { try { await loadAllMessages(); } catch (_) {} }
+  const { msgs, unav, future } = closeOutPlan(s);
+  if (!opts.quiet && !confirm(`Close out ${s['Student Name']}?\n\n` +
+    `• Archive ${msgs.length} message(s) (open ones are marked Resolved)\n` +
+    `• Archive ${unav.length} unavailability entr${unav.length === 1 ? 'y' : 'ies'}\n` +
+    `• Cancel ${future.length} future session(s)\n\n` +
+    `Their sessions, hours and rotations are kept. You can restore them later.`)) return false;
+  try {
+    const today = isoDate(new Date());
+    for (const m of msgs) {
+      const f = { 'Archived': true, ...(m['Status'] === 'Resolved' ? {} : { 'Status': 'Resolved' }) };
+      if (!(await atWrite(STUDENTS_BASE_ID, COORD_MESSAGES_TABLE_ID, 'PATCH', `/${m.id}`, { fields: f }))) throw new Error('Could not archive a message');
+      Object.assign(m, f);
+    }
+    await patchMany('tblrbit6Z4MIyds8F', unav, { 'Archived': true });
+    await patchMany(TABLE_ID, future.map(x => x.id), { 'Approval Status': 'Cancelled' });
+    future.forEach(x => { x['Approval Status'] = 'Cancelled'; });
+    if (!(await atWrite(STUDENTS_BASE_ID, STUDENTS_TABLE_ID, 'PATCH', `/${s.id}`, { fields: { 'Archived On': today } }))) throw new Error('Could not archive the student');
+    s['Archived On'] = today;
+    const last = [...rotationsFor(s)].sort((a, b) => (b['Requested End Date'] || '').localeCompare(a['Requested End Date'] || ''))[0];
+    if (last) {
+      const prev = _currentRotation; _currentRotation = last;
+      await logRotationActivity('Note', `Student closed out: ${msgs.length} message(s) and ${unav.length} unavailability entr${unav.length === 1 ? 'y' : 'ies'} archived, ${future.length} future session(s) cancelled`);
+      _currentRotation = prev;
+    }
+  } catch (e) {
+    showEmailToast(`Close out stopped part way: ${e.message}. Run it again to finish.`, 'warn');
+    return false;
+  }
+  if (!opts.quiet) {
+    showEmailToast(`✓ ${s['Student Name']} closed out and archived.`, 'ok');
+    if (_currentStudentBase && _currentStudentBase.id === s.id) renderSdmDupe(s);
+    populateStudentPicker('req'); populateStudentPicker('recur');
+  }
+  return true;
+}
+async function restoreStudent(studentId) {
+  const s = studentDirectory.find(x => x.id === studentId);
+  if (!s || !confirm(`Restore ${s['Student Name']}? They show up again everywhere. Archived messages and unavailability stay archived.`)) return;
+  if (!(await atWrite(STUDENTS_BASE_ID, STUDENTS_TABLE_ID, 'PATCH', `/${s.id}`, { fields: { 'Archived On': null } }))) { showEmailToast('Could not restore.', 'warn'); return; }
+  s['Archived On'] = null;
+  renderSdmDupe(s);
+  populateStudentPicker('req'); populateStudentPicker('recur');
+  showEmailToast(`✓ ${s['Student Name']} restored.`, 'ok');
+}
+// Settings card: students whose rotations have all ended but who aren't archived yet.
+function renderArchiveSweep() {
+  const el = document.getElementById('archive-sweep');
+  if (!el) return;
+  const due = studentDirectory.filter(s => !isArchivedStudent(s) && isFinishedStudent(s));
+  el.innerHTML = due.length
+    ? `<p style="font-size:13px;margin-bottom:8px">${due.length} student(s) have finished every rotation but aren't archived yet:</p>
+       <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px">${due.map(s => escapeHtml(s['Student Name'] || '—')).join(', ')}</div>
+       <button class="btn btn-primary btn-sm" onclick="runArchiveSweep()">Close out all ${due.length}</button>`
+    : '<p style="font-size:13px;color:var(--text-muted)">Everyone whose rotations have ended is archived. ✓</p>';
+}
+async function runArchiveSweep() {
+  const due = studentDirectory.filter(s => !isArchivedStudent(s) && isFinishedStudent(s));
+  if (!due.length || !confirm(`Close out ${due.length} student(s)? Their open messages are resolved and archived, their unavailability is archived, and any future sessions are cancelled.`)) return;
+  if (!allMessages.length) await loadAllMessages();
+  let done = 0;
+  for (const s of due) { if (await closeOutStudent(s.id, { quiet: true })) done++; }
+  showEmailToast(`✓ Closed out ${done} of ${due.length} student(s).`, done === due.length ? 'ok' : 'warn');
+  renderArchiveSweep();
+  populateStudentPicker('req'); populateStudentPicker('recur');
 }
 
 function populateStudentPicker(prefix) {
@@ -3395,7 +3522,20 @@ function updateRotationHint() {
   updateRequestHoursPreview();
 }
 
+// A student whose rotations have all ended sees a read-only portal: no new
+// clinical days or unavailability, but sessions, letter and messages stay.
+function applyStudentFinishedMode(rotations) {
+  const finished = rotations.length > 0 && rotations.every(isEndedRotation);
+  window._studentFinished = finished;
+  const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? '' : 'none'; };
+  show('s-finished-banner', finished);
+  show('s-request-btn', !finished);
+  const av = document.querySelector('[onclick="submitUnavailability()"]');
+  if (av && av.closest('.card')) av.closest('.card').style.display = finished ? 'none' : '';
+}
+
 function openStudentRequestModal(prefillDate) {
+  if (window._studentFinished) { alert('Your rotation has ended, so new clinical days can\'t be requested. To come back, request a new rotation under Clinical Rotations.'); return; }
   clearRequestForm();
   setRequestModalLocked(true);
   document.getElementById('req-name').value = window._studentPortalName || '';
@@ -3966,6 +4106,7 @@ async function lookupStudent() {
   // predates this migration and has no Rotation on file.
   const rotations = await loadStudentRotations(studentRecord);
   window._studentPortalRotations = rotations;
+  applyStudentFinishedMode(rotations);
   setTimeout(renderStudentOpenDates, 0);
   const rotation = pickCurrentRotation(rotations);
   const totalReq = (rotation && typeof rotation['Hours Goal'] === 'number')
@@ -4152,6 +4293,7 @@ function setPortalTab(tab, el) {
 
 // ── STUDENT AVAILABILITY ──────────────────────────────
 async function submitUnavailability() {
+  if (window._studentFinished) return;
   const start = document.getElementById('unavail-start').value;
   const end = document.getElementById('unavail-end').value || start;
   const reason = document.getElementById('unavail-reason').value.trim();
@@ -4261,6 +4403,7 @@ async function loadStudentUnavailability() {
 function renderStudentUnavailability(records) {
   const list = document.getElementById('unavail-list');
   if (!list) return;
+  records = records.filter(r => showArchived || !r.fields['Archived']);
   if (records.length === 0) {
     list.innerHTML = '<p style="font-size:13px;color:var(--text-muted)">No students have submitted unavailable dates yet.</p>';
     return;
@@ -6949,6 +7092,12 @@ async function setRotationStatus(r, status) {
   await logRotationActivity('Note', `Status: ${prev || '(none)'} → ${status}`);
   _currentRotation = prevRot;
   showEmailToast(`✓ Moved to ${status}`, 'ok');
+  // Last rotation just ended → offer to close the student out.
+  const sid = (r['Student'] || [])[0];
+  const st = studentDirectory.find(x => x.id === sid);
+  if (st && isEndedRotation(r) && isFinishedStudent(st) && !isArchivedStudent(st)) {
+    setTimeout(() => closeOutStudent(st.id), 300);
+  }
 }
 
 // ── MESSAGES TAB ──
@@ -6970,7 +7119,7 @@ async function loadAllMessages() {
 function updateMessagesBadge() {
   const b = document.getElementById('msg-tab-badge');
   if (!b) return;
-  const n = allMessages.filter(m => (m['Status'] || 'New') === 'New').length;
+  const n = allMessages.filter(m => !m['Archived'] && (m['Status'] || 'New') === 'New').length;
   b.textContent = n; b.style.display = n ? 'inline-block' : 'none';
 }
 async function renderMessagesPage() {
@@ -6997,6 +7146,7 @@ function renderMessagesList() {
   const q = (document.getElementById('msg-search').value || '').trim().toLowerCase();
   const sessionLabel = id => { const x = allSessions.find(s => s.id === id); return x ? formatDate(x['Session Date']) : ''; };
   const list = allMessages.filter(m => {
+    if (m['Archived'] && !showArchived) return false;
     const st = m['Status'] || 'New';
     if (f === 'open' ? st === 'Resolved' : f !== 'all' && st !== f) return false;
     return !q || [m['Student Name'], m['Student Email'], m['Subject'], m['Message'], m['Coordinator Notes']].join(' ').toLowerCase().includes(q);
