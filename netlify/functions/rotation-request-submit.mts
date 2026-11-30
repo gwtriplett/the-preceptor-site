@@ -91,7 +91,6 @@ export default async (req: Request, context: Context) => {
     "Clinical Focus / Objectives": clinicalFocus,
     "Special Notes": specialNotes,
     "Pipeline Status": "🟡 Inquiry Received",
-    "Admission Status": ["Application Received"],
   };
   if (hoursGoal) rotationFields["Hours Goal"] = hoursGoal;
   Object.keys(rotationFields).forEach((k) => {

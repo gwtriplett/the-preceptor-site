@@ -2107,7 +2107,7 @@ function buildDashboardHtml() {
   const cancels = cancelRequestSessions().filter(s => !dashExcluded(s['Student Name'])).length;
   const unread = (allMessages || []).filter(m => (m['Status'] || 'New') === 'New').length;
   const signoff = sessions.filter(s => s['Approval Status'] === 'Completed' && !s['Signed Off By']).length;
-  const intake = rotations.filter(r => r['Pipeline Status'] === '🟡 Inquiry Received' || r['Admission Status'] === 'Application Received').length;
+  const intake = rotations.filter(r => r['Pipeline Status'] === '🟡 Inquiry Received').length;
   const tile = (label, n, sub, color, onclick) => `<button class="dash-tile" onclick="${onclick}">
     <div class="l">${label}</div><div class="n" style="color:${n ? color : 'var(--text-muted)'}">${n}</div><div class="s">${sub}</div></button>`;
   const tiles = `<div class="dash-tiles">
@@ -2355,7 +2355,8 @@ function renderTable() {
 
   tbody.innerHTML = sessions.map(s => {
     const status = s['Approval Status'] || 'Pending';
-    const pct = s['Total Hours Required'] ? Math.min(100, Math.round((s['Hours Signed Off'] || 0) / s['Total Hours Required'] * 100)) : 0;
+    const goal = sessionGoal(s);
+    const pct = goal ? Math.min(100, Math.round((s['Hours Signed Off'] || 0) / goal * 100)) : 0;
     const fillClass = pct >= 100 ? 'done' : pct >= 75 ? 'warn' : '';
     const needsSignoff = status === 'Completed' && !s['Signed Off By'];
 
@@ -2398,7 +2399,7 @@ function renderTable() {
       <td>
         <div class="progress-wrap">
           <div class="progress-bar-bg"><div class="progress-bar-fill ${fillClass}" style="width:${pct}%"></div></div>
-          <div class="progress-label">${s['Hours Signed Off'] || 0} / ${s['Total Hours Required'] || '?'} hrs</div>
+          <div class="progress-label">${s['Hours Signed Off'] || 0} / ${goal || '?'} hrs</div>
         </div>
       </td>
       <td>${actions}</td>
@@ -2664,7 +2665,7 @@ async function submitSignoff() {
     if (cfg.notifySignoff && signoffRecord['Student Email']) {
       const signedOffSessions = allSessions.filter(s => s['Student Email'] === signoffRecord['Student Email'] && s['Hours Signed Off']);
       const totalSigned = signedOffSessions.reduce((a, s) => a + (s['Hours Signed Off'] || 0), 0);
-      const totalReq = signoffRecord['Total Hours Required'] || 0;
+      const totalReq = sessionGoal(signoffRecord);
       const remaining = Math.max(0, totalReq - totalSigned);
       await sendEmailViaClaudeAPI(
         signoffRecord['Student Email'],
@@ -2874,7 +2875,7 @@ async function mergeStudentInto(keepId, dupId) {
   };
   try {
     await patchAll(ROTATIONS_TABLE_ID, rots, { 'Student': [keepId] });
-    await patchAll(TABLE_ID, sessions.map(x => x.id), { 'Student ID (Airtable)': keepId });
+    await patchAll(TABLE_ID, sessions.map(x => x.id), { 'Student ID (Airtable)': keepId, 'Student': [keepId] });
     await patchAll(COORD_MESSAGES_TABLE_ID, msgs, { 'Student': [keepId] });
     await patchAll('tblrbit6Z4MIyds8F', unav, { 'Students': [keepId] });
     // Keep's own values win; blanks are filled from the duplicate.
@@ -3233,7 +3234,7 @@ async function submitRequest() {
         'Approval Status': override ? 'Approved' : 'Pending'
       };
       if (lunch) { fields['Lunch Override'] = 'Approved'; fields['Lunch Override By'] = override ? override.name : 'Staff'; }
-      if (pickedStudentId) fields['Student ID (Airtable)'] = pickedStudentId;
+      if (pickedStudentId) { fields['Student ID (Airtable)'] = pickedStudentId; fields['Student'] = [pickedStudentId]; }
       if (staffRotationId) fields['Rotation'] = [staffRotationId];
       if (override) {
         fields['Approved By'] = override.name;
@@ -4272,11 +4273,21 @@ function renderStudentUnavailability(records) {
     const start = f['Unavailable Start Date'] || '—';
     const end = f['Unavailable End Date'] || start;
     const range = start === end ? formatDate(start) : `${formatDate(start)} – ${formatDate(end)}`;
-    const reason = f['Reason'] ? ` — ${f['Reason']}` : '';
-    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--gray-100)">
-      <div><strong>${name}</strong><span style="color:var(--text-muted);font-size:13px"> · ${range}${reason}</span></div>
+    const reason = f['Reason'] ? ` — ${escapeHtml(f['Reason'])}` : '';
+    const rot = (typeof allRotations !== 'undefined' ? allRotations : []).find(x => x.id === (f['Rotation'] || [])[0]);
+    const rotLabel = rot ? ` · ${escapeHtml([rot['Course Name'], rot['Semester / Quarter']].filter(Boolean).join(' · ') || 'Rotation')}` : '';
+    const status = f['Status'] || 'New';
+    const opts = ['New', 'Reviewed', 'Noted'].map(o => `<option${o === status ? ' selected' : ''}>${o}</option>`).join('');
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--gray-100)">
+      <div><strong>${escapeHtml(name)}</strong><span style="color:var(--text-muted);font-size:13px"> · ${range}${reason}${rotLabel}</span></div>
+      <select onchange="setUnavailabilityStatus('${r.id}', this.value)" style="font-size:12px;padding:3px 6px">${opts}</select>
     </div>`;
   }).join('');
+}
+
+async function setUnavailabilityStatus(id, status) {
+  const res = await atWrite(STUDENTS_BASE_ID, 'tblrbit6Z4MIyds8F', 'PATCH', `/${id}`, { fields: { 'Status': status } });
+  if (!res) alert('Could not update the status. Try again.');
 }
 
 // ── CONTACT INFO UPDATE ───────────────────────────────
@@ -4998,7 +5009,7 @@ async function createRecurringSessions() {
     'Session Date': ds, 'Start Time': tStart, 'End Time': tEnd,
     'Hours This Session': hrs, 'Clinical Focus': focus,
     'Total Hours Required': total, 'Approval Status': 'Pending',
-    ...(pickedStudentId ? { 'Student ID (Airtable)': pickedStudentId } : {}),
+    ...(pickedStudentId ? { 'Student ID (Airtable)': pickedStudentId, 'Student': [pickedStudentId] } : {}),
     ...(recurRotationId ? { 'Rotation': [recurRotationId] } : {})
   }}));
   if (records.length === 0) { alert('All requested dates are at capacity. Please choose different dates.'); return; }
@@ -5229,7 +5240,6 @@ async function renderRevenuePage() {
       const balance   = billed - paid;
       const fullyPaid = balance <= 0 && billed > 0;
       const partPaid  = paid > 0 && balance > 0;
-      const admStatus = multiSelectText(r['Admission Status']) || '—';
       const rotLabel  = [r['Course Name'], r['Semester / Quarter']].filter(Boolean).join(' · ') || r['Placement Label'] || 'Rotation';
       const balColor  = fullyPaid ? 'var(--green)' : partPaid ? 'var(--amber)' : balance > 0 ? 'var(--red)' : 'var(--text-muted)';
       const uni       = s['University / College'] || '';
@@ -5289,6 +5299,13 @@ function emailPortalAccess(studentId) {
 // Group by the specific enrollment record when sessions are linked (preferred —
 // a student with multiple semesters gets one entry per enrollment, not one
 // blended entry), falling back to email for any unlinked legacy rows.
+// A session's hours goal comes from its rotation; the session's own copy is
+// only a fallback for old sessions with no rotation linked.
+function sessionGoal(s) {
+  const g = (s && s['Rotation Hours Goal'] || [])[0];
+  return typeof g === 'number' ? g : (s && s['Total Hours Required']) || 0;
+}
+
 function certGroupKey(s) { return s['Student ID (Airtable)'] || s['Student Email']; }
 
 function populateCertStudentSelect() {
@@ -5298,7 +5315,7 @@ function populateCertStudentSelect() {
   sel.innerHTML = '<option value="">— choose a student —</option>' + students.map(s => {
     const key = certGroupKey(s);
     const done = allSessions.filter(x => certGroupKey(x) === key && x['Hours Signed Off']).reduce((a,x) => a+(x['Hours Signed Off']||0), 0);
-    return `<option value="${key}">${s['Student Name']} (${done.toFixed(1)} / ${s['Total Hours Required'] || '?'} hrs)</option>`;
+    return `<option value="${key}">${s['Student Name']} (${done.toFixed(1)} / ${sessionGoal(s) || '?'} hrs)</option>`;
   }).join('');
   // Set today's date
   document.getElementById('cert-date').value = new Date().toISOString().split('T')[0];
@@ -5317,7 +5334,7 @@ function generateCert() {
   if (!s) { alert('No session data found for this student.'); return; }
 
   const totalSigned = studentSessions.filter(x => x['Hours Signed Off']).reduce((a,x) => a+(x['Hours Signed Off']||0), 0);
-  const totalReq = s['Total Hours Required'] || 0;
+  const totalReq = sessionGoal(s);
   const dates = studentSessions.map(x => x['Session Date']).filter(Boolean).sort();
   const firstDate = dates[0] ? formatDate(dates[0]) : '—';
   const lastDate = dates[dates.length-1] ? formatDate(dates[dates.length-1]) : '—';
@@ -5754,7 +5771,7 @@ function studentWithRotation(student, rot) {
   const v = { ...student };
   const keys = ['Requested Start Date', 'Requested End Date', 'Billed Amount', 'Amount Paid',
     'Payment Received Date', 'Payment Status', 'Payment Method', 'Payment Due Date',
-    'Pipeline Status', 'Admission Status', 'Prior Hours Completed', 'Course Name', 'Semester / Quarter'];
+    'Pipeline Status', 'Prior Hours Completed', 'Course Name', 'Semester / Quarter'];
   keys.forEach(k => { v[k] = rot ? rot[k] : undefined; });
   v['Total Hours Required'] = rot ? rot['Hours Goal'] : undefined;
   v['Paypal Invoice Link'] = rot ? rot['PayPal Invoice Link'] : undefined;
@@ -5804,7 +5821,6 @@ function openStudentModal(event, student, rotationId) {
     ['Payment Date',   fmtDateSdm(f['Payment Received Date'])],
     ['Payment Status', f['Payment Status'] || '—'],
     ['Pipeline',       f['Pipeline Status'] || '—'],
-    ['Status',         multiSelectText(f['Admission Status']) || '—'],
   ];
   // The rest of the selected rotation's own fields. Long text spans both columns.
   const r = _currentRotation || {};
@@ -5823,9 +5839,6 @@ function openStudentModal(event, student, rotationId) {
     ['PayPal Invoice',    r['PayPal Invoice Link'] ? `<a href="${esc(r['PayPal Invoice Link'])}" target="_blank" rel="noopener">Open</a>` : '—'],
     ['Contract Sent',     fmtDateSdm(r['Contract Sent Date'])],
     ['Contract Signed',   fmtDateSdm(r['Contract Signed Date'])],
-    ...(r['Additional Period Requested?'] === 'Yes'
-      ? [['Additional Period', `${fmtDateSdm(r['Additional Period - Start Date'])} – ${fmtDateSdm(r['Additional Period - End Date'])}`]]
-      : []),
   ] : [];
   const wideRows = _currentRotation ? [
     ['Clinical Focus / Objectives', r['Clinical Focus / Objectives']],

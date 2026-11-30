@@ -447,7 +447,7 @@ export default async (req: Request, context: Context) => {
         "Total Hours Required": effectiveTotalHours,
         "Approval Status": "Pending",
         ...(r._lunchOverride ? { "Lunch Override": "Requested" } : {}),
-        ...(studentRecordId ? { "Student ID (Airtable)": studentRecordId } : {}),
+        ...(studentRecordId ? { "Student ID (Airtable)": studentRecordId, "Student": [studentRecordId] } : {}),
         ...(rotationRecordId ? { "Rotation": [rotationRecordId] } : {}),
       },
     };

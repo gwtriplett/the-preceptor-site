@@ -210,7 +210,6 @@ export default async (req: Request, context: Context) => {
       "Clinical Focus / Objectives": (input.clinicalFocus || "").toString().trim(),
       "Special Notes": (input.specialNotes || "").toString().trim(),
       "Pipeline Status": "🟡 Inquiry Received",
-      "Admission Status": ["Application Received"],
     };
     Object.keys(rotationFields).forEach((k) => {
       if (rotationFields[k] === "" || rotationFields[k] === null || rotationFields[k] === undefined) delete rotationFields[k];
