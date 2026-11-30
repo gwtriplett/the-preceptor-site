@@ -172,7 +172,6 @@ export default async (req: Request, context: Context) => {
         "University Supervisor Email": (input.supervisorEmail || "").toString().trim(),
         "Resume Link": (input.resumeLink || "").toString().trim(),
         "School Handbook Link": (input.handbookLink || "").toString().trim(),
-        "Intake Source": "Website Form",
         "Intake Timestamp": new Date().toISOString(),
         "Possible Duplicate": weak.length
           ? weak.map((r) => `${r.fields?.["Student Name"] || "?"} (${r.fields?.["Student ID"] || "no ID"}) — ${phoneMatch(r) ? "same phone" : "same name"}`).join("\n")
@@ -201,7 +200,7 @@ export default async (req: Request, context: Context) => {
       "Placement Label": studentName,
       "Student": studentRecordId ? [studentRecordId] : undefined,
       "Semester / Quarter": semesterQuarter,
-      // University, Intake Source, Degree / Program and Student ID show on the
+      // University, Degree / Program and Student ID show on the
       // Rotation via lookup fields from the linked Student — not copied here.
       "Course Name": courseName,
       "Hours Goal": Number(input.hoursRequired) || null,
@@ -210,6 +209,9 @@ export default async (req: Request, context: Context) => {
       "Clinical Focus / Objectives": (input.clinicalFocus || "").toString().trim(),
       "Special Notes": (input.specialNotes || "").toString().trim(),
       "Pipeline Status": "🟡 Inquiry Received",
+      // Anything submitted through our website form counts as The Preceptor
+      // Site, even if the student first came to us from a 3rd party.
+      "Enrollment Source": "The Preceptor Site",
     };
     Object.keys(rotationFields).forEach((k) => {
       if (rotationFields[k] === "" || rotationFields[k] === null || rotationFields[k] === undefined) delete rotationFields[k];

@@ -93,6 +93,8 @@ export default async (req: Request, context: Context) => {
     "Clinical Focus / Objectives": clinicalFocus,
     "Special Notes": specialNotes,
     "Pipeline Status": "🟡 Inquiry Received",
+    // Portal requests always count as The Preceptor Site.
+    "Enrollment Source": "The Preceptor Site",
   };
   if (hoursGoal) rotationFields["Hours Goal"] = hoursGoal;
   Object.keys(rotationFields).forEach((k) => {

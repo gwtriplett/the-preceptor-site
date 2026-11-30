@@ -5919,6 +5919,23 @@ function studentWithRotation(student, rot) {
   return v;
 }
 
+// How each rotation was enrolled. Our website/portal form always counts as
+// The Preceptor Site, even for a student who first came from a 3rd party.
+const ENROLLMENT_SOURCES = ['The Preceptor Site', 'NP Hub', 'MatchNP', 'Preceptor Tree'];
+
+async function setEnrollmentSource(rotationId, value) {
+  const r = (allRotations || []).find(x => x.id === rotationId) || _currentRotation;
+  const prev = r ? r['Enrollment Source'] : undefined;
+  if (r) r['Enrollment Source'] = value || undefined;
+  const res = await atWrite(STUDENTS_BASE_ID, ROTATIONS_TABLE_ID, 'PATCH', `/${rotationId}`, { fields: { 'Enrollment Source': value || null } });
+  if (!res || res.error) {
+    if (r) r['Enrollment Source'] = prev;
+    showEmailToast('Could not save Enrollment Source. Please try again.', 'warn');
+    return;
+  }
+  showEmailToast(`Enrollment Source set to ${value || 'not set'}.`);
+}
+
 let _currentStudentBase = null;
 let _currentRotation = null;
 
@@ -5968,6 +5985,9 @@ function openStudentModal(event, student, rotationId) {
   const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const hrs = v => (typeof v === 'number' ? v : 0);
   const rotRows = _currentRotation ? [
+    ['Enrollment Source', `<select onchange="setEnrollmentSource('${r.id}', this.value)" style="font-family:inherit;font-size:13px;padding:2px 4px;border:1px solid var(--gray-100);border-radius:6px;">
+        ${['', ...ENROLLMENT_SOURCES].map(o => `<option value="${o}"${(r['Enrollment Source'] || '') === o ? ' selected' : ''}>${o || '— not set —'}</option>`).join('')}
+      </select>`],
     ['Course',            r['Course Name'] ? esc(r['Course Name']) : '—'],
     ['Semester / Quarter', r['Semester / Quarter'] || '—'],
     ['Seat Status',       r['Seat Status'] || '—'],
