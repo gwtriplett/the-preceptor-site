@@ -1,4 +1,5 @@
 import type { Context, Config } from "@netlify/functions";
+import { splitEmails } from "./lib/student-identity.mts";
 
 const STUDENTS_BASE_ID = "appf6D9Nbhb5Wg43L";
 const STUDENTS_TABLE_ID = "tblesg1u5m2ec3cgg";
@@ -64,8 +65,9 @@ export default async (req: Request, context: Context) => {
       return new Response(JSON.stringify({ error: "Could not find your student profile — please look yourself up again and retry." }), { status: 404 });
     }
     const checkData: any = await checkResp.json();
-    const recordEmail = (checkData?.fields?.["Email"] || "").toString().toLowerCase();
-    if (studentEmail && recordEmail && recordEmail !== studentEmail.toLowerCase()) {
+    // The Email field can hold several addresses ("a@x.edu; b@y.com").
+    const recordEmails = splitEmails(checkData?.fields?.["Email"]);
+    if (studentEmail && recordEmails.length && !recordEmails.includes(studentEmail.toLowerCase())) {
       return new Response(JSON.stringify({ error: "Student profile mismatch — please look yourself up again and retry." }), { status: 400 });
     }
     // University lives on the Student record (Rotations show it via lookup).
