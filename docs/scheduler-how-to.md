@@ -49,7 +49,7 @@ Once you're in, you'll see:
 1. Go to the **My Sessions** tab and click **+ Request a session**.
 2. Pick **which rotation** the dates are for.
 3. Enter the **Requested Date**, your **Arrival Time** and **Departure Time**, and the **Estimated Hours**.
-4. Add your **Clinical Focus / What you hope to work on**, plus any **Notes for Preceptor** (optional).
+4. Add any **Notes for Preceptor** (optional).
 5. Requesting several days? Click **+ Add another date for this student** and add each one, so you can submit them all together.
 6. Click **Submit**.
 
