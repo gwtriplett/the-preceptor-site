@@ -996,7 +996,10 @@
 
     <!-- HEADER BANNER -->
     <div class="student-header">
-      <div class="student-name-big" id="s-name">—</div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+        <div class="student-name-big" id="s-name">—</div>
+        <button class="btn btn-sm" style="background:white;color:var(--blue-dark);font-weight:700;border:none" onclick="openNextRotationRequest()">+ Request next rotation</button>
+      </div>
       <div class="student-meta" id="s-meta">—</div>
       <div class="hours-ring-wrap">
         <div>
@@ -1031,7 +1034,15 @@
     </div>
 
     <div id="s-finished-banner" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:8px;background:#EEF6EE;border:1px solid #B9DDB9;font-size:13.5px">
-      ✅ <strong>Your rotation has ended.</strong> You can still view your sessions and hours, request your completion letter, and message your coordinator. To come back for another rotation, go to Clinical Rotations → Request new rotation.
+      ✅ <strong>Your rotation has ended.</strong> You can still view your sessions and hours, request your completion letter, and message your coordinator.
+      <div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span>Ready for your next rotation?</span>
+        <button class="btn btn-primary btn-sm" onclick="openNextRotationRequest()">Request next rotation</button>
+      </div>
+    </div>
+    <div id="s-next-rot-card" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:8px;background:#EAF2FB;border:1px solid #B7D0EE;font-size:13.5px;align-items:center;gap:10px;flex-wrap:wrap">
+      <span>📅 <strong>Planning your next rotation?</strong> <span id="s-next-rot-why"></span> Request it now so we can hold your spot.</span>
+      <button class="btn btn-primary btn-sm" style="margin-left:auto" onclick="openNextRotationRequest()">Request next rotation</button>
     </div>
     <div id="s-reply-banner" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:8px;background:#FFF4E5;border:1px solid #F5C77E;font-size:13.5px;display:none;align-items:center;gap:10px;flex-wrap:wrap">
       <span>💬 <strong id="s-reply-banner-text">You have a new reply from your coordinator.</strong></span>
@@ -1160,7 +1171,7 @@
     <div id="ptab-rotations" style="display:none">
       <div class="section-head" style="margin-bottom:14px">
         <span class="section-title">Your clinical rotation history</span>
-        <button class="btn btn-primary btn-sm" onclick="setPortalTab('newrotation', document.querySelector('.portal-tab.active'))">+ Request new rotation</button>
+        <button class="btn btn-primary btn-sm" onclick="openNextRotationRequest()">+ Request next rotation</button>
       </div>
       <div id="rotations-list">
         <div class="empty" style="padding:20px;text-align:center;color:var(--text-muted)">Loading...</div>
@@ -3539,8 +3550,37 @@ function applyStudentFinishedMode(rotations) {
   if (av && av.closest('.card')) av.closest('.card').style.display = finished ? 'none' : '';
 }
 
+// Opens the "request next rotation" form from anywhere in the student portal.
+function openNextRotationRequest() {
+  setPortalTab('newrotation', document.querySelector('.portal-tab[onclick*="\'rotations\'"]'));
+  const el = document.getElementById('ptab-newrotation');
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// Nudges a student toward their next rotation when the current one ends
+// within 30 days or they're within 10% of its hours goal — unless they've
+// already requested a later rotation.
+function updateNextRotationPrompt(rotations, current, hours) {
+  const card = document.getElementById('s-next-rot-card');
+  if (!card) return;
+  let why = '';
+  if (current && !isEndedRotation(current)) {
+    const end = current['Requested End Date'];
+    const alreadyNext = rotations.some(r => r !== current && !isEndedRotation(r)
+      && (r['Requested Start Date'] || '') > (current['Requested Start Date'] || ''));
+    if (!alreadyNext) {
+      const daysLeft = end ? Math.ceil((new Date(end + 'T12:00:00') - new Date()) / 86400000) : null;
+      const nearGoal = hours && hours.goal ? hours.completed >= hours.goal * 0.9 : false;
+      if (daysLeft != null && daysLeft <= 30) why = daysLeft <= 0 ? 'Your current rotation has reached its end date.' : `Your current rotation ends in ${daysLeft} day${daysLeft === 1 ? '' : 's'}.`;
+      else if (nearGoal) why = "You're close to your hours goal.";
+    }
+  }
+  document.getElementById('s-next-rot-why').textContent = why;
+  card.style.display = why ? 'flex' : 'none';
+}
+
 function openStudentRequestModal(prefillDate) {
-  if (window._studentFinished) { alert('Your rotation has ended, so new clinical days can\'t be requested. To come back, request a new rotation under Clinical Rotations.'); return; }
+  if (window._studentFinished) { alert('Your rotation has ended, so new clinical days can\'t be requested. To come back, use "Request next rotation" at the top of your portal.'); return; }
   clearRequestForm();
   setRequestModalLocked(true);
   document.getElementById('req-name').value = window._studentPortalName || '';
@@ -4129,6 +4169,7 @@ async function lookupStudent() {
   const goalSet = !!(currentHours && currentHours.goal != null);
   const totalDone = currentHours ? currentHours.completed : 0;
   const pct = (goalSet && totalReq) ? Math.min(100, Math.round(totalDone / totalReq * 100)) : 0;
+  updateNextRotationPrompt(rotations, rotation, currentHours);
   const studentName = studentRecord['Student Name'] || val;
   document.getElementById('s-name').textContent = studentName;
   const studentIdLabel = studentRecord['Student ID'] ? `ID ${studentRecord['Student ID']}` : 'ID not on file';
@@ -6548,9 +6589,7 @@ Returning students request new rotations directly in the scheduling portal. Your
 ★
 ★ 2. Select "Student" and log in with your email${studentId !== '[YY-XXXX]' ? `\n★    or Student ID (${studentId})` : ''}. No password needed.
 ★
-★ 3. Open the "Clinical Rotations" tab.
-★
-★ 4. Click "+ Request new rotation."
+★ 3. Click "+ Request next rotation" at the top of your portal.
 ★
 ★★★★★★★★★★★★★★★★★★★★★★★★★★★★★
 
