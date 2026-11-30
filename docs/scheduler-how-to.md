@@ -36,9 +36,9 @@ Once you're in, you'll see:
 - **Your rotation cards:** one card per rotation, each with its own hours tracker.
 - **Tabs:**
   - **My Sessions:** every session you've requested and its status. This is where you request and cancel sessions.
+  - **My Rotations:** your rotations and their details, and where you request your next rotation.
   - **Message Coordinator:** send a message to your coordinator and see their replies.
   - **My Availability:** let us know about dates you're not available.
-  - **Clinical Rotations:** your rotations and their details.
   - **Scheduling Policies:** the scheduling rules.
 
 ---

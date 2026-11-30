@@ -690,7 +690,7 @@
 <p><strong>Can't get in?</strong> Email <strong><a href="mailto:coordinator@thepreceptorsite.com">coordinator@thepreceptorsite.com</a></strong> with your full name and your university/program.</p>
 <h3>3. Finding your way around</h3>
 <p>Once you're in, you'll see:</p>
-<ul><li><strong>Your hours at the top:</strong> hours completed, hours unscheduled (still to book), and a progress bar (more on this in section 7).</li><li><strong>Your rotation cards:</strong> one card per rotation, each with its own hours tracker.</li><li><strong>Tabs:</strong><ul><li><strong>My Sessions:</strong> every session you've requested and its status. This is where you request and cancel sessions.</li><li><strong>Message Coordinator:</strong> send a message to your coordinator and see their replies.</li><li><strong>My Availability:</strong> let us know about dates you're not available.</li><li><strong>Clinical Rotations:</strong> your rotations and their details.</li><li><strong>Scheduling Policies:</strong> the scheduling rules.</li></ul></li></ul>
+<ul><li><strong>Your hours at the top:</strong> hours completed, hours unscheduled (still to book), and a progress bar (more on this in section 7).</li><li><strong>Your rotation cards:</strong> one card per rotation, each with its own hours tracker.</li><li><strong>Tabs:</strong><ul><li><strong>My Sessions:</strong> every session you've requested and its status. This is where you request and cancel sessions.</li><li><strong>My Rotations:</strong> your rotations and their details, and where you request your next rotation.</li><li><strong>Message Coordinator:</strong> send a message to your coordinator and see their replies.</li><li><strong>My Availability:</strong> let us know about dates you're not available.</li><li><strong>Scheduling Policies:</strong> the scheduling rules.</li></ul></li></ul>
 <h3>4. Requesting hours</h3>
 <ol><li>Go to the <strong>My Sessions</strong> tab and click <strong>+ Request a session</strong>.</li><li>Pick <strong>which rotation</strong> the dates are for.</li><li>Enter the <strong>Requested Date</strong>, your <strong>Arrival Time</strong> and <strong>Departure Time</strong>, and the <strong>Estimated Hours</strong>.</li><li>Add any <strong>Notes for Preceptor</strong> (optional).</li><li>Requesting several days? Click <strong>+ Add another date for this student</strong> and add each one, so you can submit them all together.</li><li>Click <strong>Submit</strong>.</li></ol>
 <p>Your info is filled in from your student profile. If something's wrong, message your coordinator.</p>
@@ -766,7 +766,7 @@
     <div class="form-group" id="req-staff-rotation-group" style="display:none;margin-bottom:16px;">
       <label>Link to rotation</label>
       <select id="req-staff-rotation" style="width:100%;padding:8px 10px;border:1px solid var(--gray-100);border-radius:6px;font-family:inherit;font-size:13px;"></select>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">These sessions will be linked to this rotation so they show up in the student's Clinical Rotations tab and rotation PDF.</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">These sessions will be linked to this rotation so they show up in the student's My Rotations tab and rotation PDF.</div>
     </div>
 
     <div class="form-grid" id="req-student-fields" style="margin-bottom:10px">
@@ -1049,9 +1049,9 @@
     <!-- PORTAL TABS -->
     <div class="portal-tabs">
       <div class="portal-tab active" onclick="setPortalTab('sessions', this)">My Sessions</div>
+      <div class="portal-tab" onclick="setPortalTab('rotations', this)">My Rotations</div>
       <div class="portal-tab" onclick="setPortalTab('message', this)">Message Coordinator <span id="s-msg-badge" class="msg-badge" style="display:none"></span></div>
       <div class="portal-tab" onclick="setPortalTab('availability', this)">My Availability</div>
-      <div class="portal-tab" onclick="setPortalTab('rotations', this)">Clinical Rotations</div>
       <div class="portal-tab" onclick="setPortalTab('policies', this)">How It Works &amp; Policies</div>
     </div>
 
@@ -1504,7 +1504,7 @@
     <div class="form-group" id="recur-rotation-group" style="display:none;margin-bottom:14px;">
       <label>Link to rotation</label>
       <select id="recur-rotation" style="width:100%;padding:8px 10px;border:1px solid var(--gray-100);border-radius:6px;font-family:inherit;font-size:13px;"></select>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">These sessions will be linked to this rotation so they show up in the student's Clinical Rotations tab and rotation PDF.</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">These sessions will be linked to this rotation so they show up in the student's My Rotations tab and rotation PDF.</div>
     </div>
     <div class="form-grid" style="margin-bottom:14px">
       <div class="form-group">
