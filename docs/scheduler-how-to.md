@@ -36,7 +36,6 @@ Once you're in, you'll see:
 - **Your rotation cards:** one card per rotation, each with its own hours tracker.
 - **Tabs:**
   - **My Sessions:** every session you've requested and its status. This is where you request and cancel sessions.
-  - **Update Info:** ask for a change to your phone, address, or school supervisor.
   - **Message Coordinator:** send a message to your coordinator and see their replies.
   - **My Availability:** let us know about dates you're not available.
   - **Clinical Rotations:** your rotations and their details.
@@ -53,7 +52,7 @@ Once you're in, you'll see:
 5. Requesting several days? Click **+ Add another date for this student** and add each one, so you can submit them all together.
 6. Click **Submit**.
 
-Your info is filled in from your student profile. If something's wrong, use **Update Info** or message your coordinator.
+Your info is filled in from your student profile. If something's wrong, message your coordinator.
 
 ### Good to know when you request
 

@@ -472,10 +472,7 @@
 
   /* Message box */
   .msg-sent { background:var(--green-light); border:1px solid #97C459; border-radius:8px; padding:12px 16px; font-size:13px; color:var(--green); margin-top:10px; display:none; }
-
-  /* Contact update */
   .update-field-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px; }
-  .update-notice { background:var(--blue-light); border:1px solid #B5D4F4; border-radius:8px; padding:10px 14px; font-size:12px; color:var(--blue-dark); margin-bottom:14px; }
 
   /* Cancel session */
   .cancel-session-btn { background:none; border:1px solid var(--red); color:var(--red); border-radius:6px; padding:3px 10px; font-size:11px; cursor:pointer; margin-top:6px; }
@@ -693,10 +690,10 @@
 <p><strong>Can't get in?</strong> Email <strong><a href="mailto:coordinator@thepreceptorsite.com">coordinator@thepreceptorsite.com</a></strong> with your full name and your university/program.</p>
 <h3>3. Finding your way around</h3>
 <p>Once you're in, you'll see:</p>
-<ul><li><strong>Your hours at the top:</strong> hours completed, hours unscheduled (still to book), and a progress bar (more on this in section 7).</li><li><strong>Your rotation cards:</strong> one card per rotation, each with its own hours tracker.</li><li><strong>Tabs:</strong><ul><li><strong>My Sessions:</strong> every session you've requested and its status. This is where you request and cancel sessions.</li><li><strong>Update Info:</strong> ask for a change to your phone, address, or school supervisor.</li><li><strong>Message Coordinator:</strong> send a message to your coordinator and see their replies.</li><li><strong>My Availability:</strong> let us know about dates you're not available.</li><li><strong>Clinical Rotations:</strong> your rotations and their details.</li><li><strong>Scheduling Policies:</strong> the scheduling rules.</li></ul></li></ul>
+<ul><li><strong>Your hours at the top:</strong> hours completed, hours unscheduled (still to book), and a progress bar (more on this in section 7).</li><li><strong>Your rotation cards:</strong> one card per rotation, each with its own hours tracker.</li><li><strong>Tabs:</strong><ul><li><strong>My Sessions:</strong> every session you've requested and its status. This is where you request and cancel sessions.</li><li><strong>Message Coordinator:</strong> send a message to your coordinator and see their replies.</li><li><strong>My Availability:</strong> let us know about dates you're not available.</li><li><strong>Clinical Rotations:</strong> your rotations and their details.</li><li><strong>Scheduling Policies:</strong> the scheduling rules.</li></ul></li></ul>
 <h3>4. Requesting hours</h3>
 <ol><li>Go to the <strong>My Sessions</strong> tab and click <strong>+ Request a session</strong>.</li><li>Pick <strong>which rotation</strong> the dates are for.</li><li>Enter the <strong>Requested Date</strong>, your <strong>Arrival Time</strong> and <strong>Departure Time</strong>, and the <strong>Estimated Hours</strong>.</li><li>Add any <strong>Notes for Preceptor</strong> (optional).</li><li>Requesting several days? Click <strong>+ Add another date for this student</strong> and add each one, so you can submit them all together.</li><li>Click <strong>Submit</strong>.</li></ol>
-<p>Your info is filled in from your student profile. If something's wrong, use <strong>Update Info</strong> or message your coordinator.</p>
+<p>Your info is filled in from your student profile. If something's wrong, message your coordinator.</p>
 <h4>Good to know when you request</h4>
 <ul><li><strong>First come, first served.</strong> Submitting a request doesn't lock in the slot. It still has to be <strong>Approved</strong>.</li><li><strong>Request early</strong> for the best chance at the dates you want.</li><li>What's available depends on preceptor availability, clinic holidays and closures, clinic business hours, and staffing.</li><li><strong>Hours are calculated for you</strong> from that day's clinic hours, minus a 30-minute lunch on days longer than 5 hours. A full Mon–Thu day = <strong>8.5 hours</strong>; Friday = <strong>5 hours</strong>.</li><li><strong>Working through lunch?</strong> Check the box when you request. If staff (your coordinator or preceptor) approve it, that day counts as <strong>9 hours</strong>.</li><li><strong>You can't schedule more total hours than you purchased</strong> for your rotation.</li><li><strong>Shorter days are fine.</strong> Move your arrival later or departure earlier (within clinic hours) and you'll only be credited for the time you're there.</li></ul>
 <p><strong>Clinic hours:</strong> Monday–Thursday 8:00 AM–5:00 PM (8.5 clinical hours after lunch) and Friday 10:00 AM–3:00 PM (5 hours). Special dates may differ; the scheduler always shows the current hours.</p>
@@ -1052,7 +1049,6 @@
     <!-- PORTAL TABS -->
     <div class="portal-tabs">
       <div class="portal-tab active" onclick="setPortalTab('sessions', this)">My Sessions</div>
-      <div class="portal-tab" onclick="setPortalTab('contact', this)">Update Info</div>
       <div class="portal-tab" onclick="setPortalTab('message', this)">Message Coordinator <span id="s-msg-badge" class="msg-badge" style="display:none"></span></div>
       <div class="portal-tab" onclick="setPortalTab('availability', this)">My Availability</div>
       <div class="portal-tab" onclick="setPortalTab('rotations', this)">Clinical Rotations</div>
@@ -1070,36 +1066,6 @@
       </div>
       <div id="student-open-dates" style="display:none"></div>
       <div id="student-sessions-list"></div>
-    </div>
-
-    <!-- TAB: UPDATE CONTACT INFO -->
-    <div id="ptab-contact" style="display:none">
-      <div class="card">
-        <div class="section-head" style="margin-bottom:14px">
-          <span class="section-title">Update my information</span>
-        </div>
-        <div class="update-notice">ℹ️ Changes are sent to your coordinator for review before updating your record. Your current information is shown below.</div>
-        <div class="update-field-row">
-          <div class="form-group" style="margin:0">
-            <label>Phone number</label>
-            <input type="tel" id="upd-phone" placeholder="e.g. 757-555-0100" />
-          </div>
-          <div class="form-group" style="margin:0">
-            <label>Current address</label>
-            <input type="text" id="upd-address" placeholder="Street, City, State ZIP" />
-          </div>
-          <div class="form-group" style="margin:0">
-            <label>University supervisor name</label>
-            <input type="text" id="upd-supervisor" placeholder="Supervisor full name" />
-          </div>
-          <div class="form-group" style="margin:0">
-            <label>Supervisor email</label>
-            <input type="email" id="upd-supervisor-email" placeholder="supervisor@university.edu" />
-          </div>
-        </div>
-        <button class="btn btn-primary btn-sm" onclick="submitContactUpdate()">Submit update request</button>
-        <div id="contact-sent-msg" class="msg-sent">✓ Your update request has been sent to your coordinator for review.</div>
-      </div>
     </div>
 
     <!-- TAB: MESSAGE COORDINATOR -->
@@ -1575,7 +1541,8 @@
       </div>
       <div class="form-group">
         <label>Hours per session</label>
-        <input type="number" id="recur-hrs" step="0.5" value="8" />
+        <input type="text" id="recur-hrs" value="Calculated per day" readonly tabindex="-1" style="background:var(--gray-50)" />
+        <div style="font-size:11px;color:var(--text-muted);margin-top:3px">Times are trimmed to each day's clinic hours, minus a 30-min lunch on days over 5 hours.</div>
       </div>
       <div class="form-group">
         <label>Clinical focus</label>
@@ -4330,7 +4297,7 @@ function setPortalTab(tab, el) {
       row.scrollLeft = el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2;
     }
   }
-  ['sessions','contact','message','availability','rotations','policies','newrotation'].forEach(t => {
+  ['sessions','message','availability','rotations','policies','newrotation'].forEach(t => {
     const el = document.getElementById('ptab-' + t);
     if (el) el.style.display = t === tab ? 'block' : 'none';
   });
@@ -4477,41 +4444,6 @@ function renderStudentUnavailability(records) {
 async function setUnavailabilityStatus(id, status) {
   const res = await atWrite(STUDENTS_BASE_ID, 'tblrbit6Z4MIyds8F', 'PATCH', `/${id}`, { fields: { 'Status': status } });
   if (!res) alert('Could not update the status. Try again.');
-}
-
-// ── CONTACT INFO UPDATE ───────────────────────────────
-function submitContactUpdate() {
-  const phone = document.getElementById('upd-phone').value.trim();
-  const address = document.getElementById('upd-address').value.trim();
-  const supervisor = document.getElementById('upd-supervisor').value.trim();
-  const supEmail = document.getElementById('upd-supervisor-email').value.trim();
-  if (!phone && !address && !supervisor && !supEmail) { alert('Please fill in at least one field to update.'); return; }
-  const changes = [];
-  if (phone) changes.push(`Phone: ${phone}`);
-  if (address) changes.push(`Address: ${address}`);
-  if (supervisor) changes.push(`Supervisor: ${supervisor}`);
-  if (supEmail) changes.push(`Supervisor email: ${supEmail}`);
-  const cfg = getEmailConfig();
-  if (hasValidCoordinatorEmail(cfg)) {
-    sendEmailViaClaudeAPI(cfg.fromEmail,
-      `Contact info update request — ${window._studentPortalName}`,
-      `${window._studentPortalName} has requested the following contact information updates:
-
-${changes.join('\n')}
-
-Student Email: ${window._studentPortalEmail}
-Student ID: ${window._studentPortalId || "—"}
-
-Please review and update their record in Airtable.`
-    );
-  }
-  const msg = document.getElementById('contact-sent-msg');
-  msg.style.display = 'block';
-  document.getElementById('upd-phone').value = '';
-  document.getElementById('upd-address').value = '';
-  document.getElementById('upd-supervisor').value = '';
-  document.getElementById('upd-supervisor-email').value = '';
-  setTimeout(() => msg.style.display = 'none', 5000);
 }
 
 // ── MESSAGE COORDINATOR ───────────────────────────────
@@ -5160,12 +5092,33 @@ function getRecurringDates() {
   return dates;
 }
 
+// Each recurring date gets the chosen times trimmed to that day's clinic
+// hours (so a Friday becomes 10–3), and hours from the same lunch rule as
+// single sessions. Days the clinic is closed are dropped.
+function planRecurringSessions(dates) {
+  const tStart = document.getElementById('recur-time-start').value;
+  const tEnd = document.getElementById('recur-time-end').value;
+  const plan = [], closed = [];
+  dates.forEach(ds => {
+    const win = clinicWindowFor(ds);
+    if (!win) { closed.push(ds); return; }
+    const start = toMinutes(tStart) < toMinutes(win.open) ? win.open : tStart;
+    const end = toMinutes(tEnd) > toMinutes(win.close) ? win.close : tEnd;
+    const c = calcSessionHours(ds, start, end);
+    if (!c.ok) { closed.push(ds); return; }
+    plan.push({ date: ds, start, end, hours: c.hours });
+  });
+  return { plan, closed };
+}
+
 function previewRecurring() {
   const dates = getRecurringDates();
-  const hrs = parseFloat(document.getElementById('recur-hrs').value) || 8;
   const el = document.getElementById('recur-preview');
   if (dates.length === 0) { el.textContent = 'Select days of week and a date range to preview sessions.'; return; }
-  el.textContent = `${dates.length} sessions will be created · ${Math.round(dates.length * hrs * 10)/10} total hours · First: ${formatDate(dates[0])} · Last: ${formatDate(dates[dates.length-1])}`;
+  const { plan, closed } = planRecurringSessions(dates);
+  if (plan.length === 0) { el.textContent = 'None of those dates fit inside clinic hours.'; return; }
+  const total = plan.reduce((t, p) => t + p.hours, 0);
+  el.textContent = `${plan.length} sessions will be created · ${Math.round(total * 10)/10} total hours · First: ${formatDate(plan[0].date)} · Last: ${formatDate(plan[plan.length-1].date)}${closed.length ? ` · ${closed.length} skipped (clinic closed or times don't fit)` : ''}`;
 }
 
 async function createRecurringSessions() {
@@ -5176,11 +5129,10 @@ async function createRecurringSessions() {
   if (!name || !email) { alert('Student name and email are required.'); return; }
   const uni = document.getElementById('recur-uni').value;
   const total = parseInt(document.getElementById('recur-total').value) || 0;
-  const tStart = document.getElementById('recur-time-start').value;
-  const tEnd = document.getElementById('recur-time-end').value;
-  const hrs = parseFloat(document.getElementById('recur-hrs').value) || 8;
+  const { plan, closed } = planRecurringSessions(dates);
+  if (plan.length === 0) { alert('None of those dates fit inside clinic hours.'); return; }
   const focus = document.getElementById('recur-focus').value;
-  if (!confirm(`Create ${dates.length} sessions for ${name}?`)) return;
+  if (!confirm(`Create ${plan.length} sessions for ${name}?${closed.length ? `\n${closed.length} date(s) skipped: clinic closed or times don't fit.` : ''}`)) return;
   const pickedStudentId = document.getElementById('recur-student-picker')?.value || '';
   // Which of that student's rotations this recurring batch belongs to —
   // populated by populateStaffRotationPicker() once a student is picked
@@ -5189,14 +5141,14 @@ async function createRecurringSessions() {
   const recurRotationSel = document.getElementById('recur-rotation');
   const recurRotationId = recurRotationSel && !recurRotationSel.disabled ? recurRotationSel.value : '';
   let blocked = 0;
-  const records = dates.filter(ds => {
-    if (isAtCapacity(ds)) { blocked++; return false; }
+  const records = plan.filter(p => {
+    if (isAtCapacity(p.date)) { blocked++; return false; }
     return true;
-  }).map(ds => ({ fields: {
-    'Session Name': `${name} — ${formatDate(ds)}`,
+  }).map(p => ({ fields: {
+    'Session Name': `${name} — ${formatDate(p.date)}`,
     'Student Name': name, 'Student Email': email, 'University': uni,
-    'Session Date': ds, 'Start Time': tStart, 'End Time': tEnd,
-    'Hours This Session': hrs, 'Clinical Focus': focus,
+    'Session Date': p.date, 'Start Time': p.start, 'End Time': p.end,
+    'Hours This Session': p.hours, 'Clinical Focus': focus,
     'Total Hours Required': total, 'Approval Status': 'Pending',
     ...(pickedStudentId ? { 'Student ID (Airtable)': pickedStudentId, 'Student': [pickedStudentId] } : {}),
     ...(recurRotationId ? { 'Rotation': [recurRotationId] } : {})
