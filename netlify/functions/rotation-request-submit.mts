@@ -1,4 +1,5 @@
 import type { Context, Config } from "@netlify/functions";
+import { currentPreceptorFee, PRECEPTOR_FEE_FIELD } from "./lib/preceptor-fee.mts";
 import { splitEmails } from "./lib/student-identity.mts";
 
 const STUDENTS_BASE_ID = "appf6D9Nbhb5Wg43L";
@@ -95,6 +96,7 @@ export default async (req: Request, context: Context) => {
     "Pipeline Status": "🟡 Inquiry Received",
     // Portal requests always count as The Preceptor Site.
     "Enrollment Source": "The Preceptor Site",
+    [PRECEPTOR_FEE_FIELD]: (await currentPreceptorFee(token)) ?? undefined,
   };
   if (hoursGoal) rotationFields["Hours Goal"] = hoursGoal;
   Object.keys(rotationFields).forEach((k) => {

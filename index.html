@@ -5995,6 +5995,7 @@ function openStudentModal(event, student, rotationId) {
     ['Prior Hours',       hrs(r['Prior Hours Completed']) + ' hrs'],
     ['Hours Signed Off',  hrs(r['Total Hours Signed Off']) + ' hrs'],
     ['Hours Remaining',   Math.max(0, hrs(r['Hours Goal']) - hrs(r['Prior Hours Completed']) - hrs(r['Total Hours Signed Off'])) + ' hrs'],
+    ['Fee / Hour',        typeof r['Preceptor Fee (per hour)'] === 'number' ? fmtMoneySdm(r['Preceptor Fee (per hour)']) : '—'],
     ['Payment Method',    r['Payment Method'] || '—'],
     ['Payment Due',       fmtDateSdm(r['Payment Due Date'])],
     ['PayPal Invoice',    r['PayPal Invoice Link'] ? `<a href="${esc(r['PayPal Invoice Link'])}" target="_blank" rel="noopener">Open</a>` : '—'],

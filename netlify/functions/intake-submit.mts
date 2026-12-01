@@ -1,4 +1,5 @@
 import type { Context, Config } from "@netlify/functions";
+import { currentPreceptorFee, PRECEPTOR_FEE_FIELD } from "./lib/preceptor-fee.mts";
 
 const STUDENTS_BASE_ID = "appf6D9Nbhb5Wg43L";
 const STUDENTS_TABLE_ID = "tblesg1u5m2ec3cgg";
@@ -212,6 +213,7 @@ export default async (req: Request, context: Context) => {
       // Anything submitted through our website form counts as The Preceptor
       // Site, even if the student first came to us from a 3rd party.
       "Enrollment Source": "The Preceptor Site",
+      [PRECEPTOR_FEE_FIELD]: (await currentPreceptorFee(token)) ?? undefined,
     };
     Object.keys(rotationFields).forEach((k) => {
       if (rotationFields[k] === "" || rotationFields[k] === null || rotationFields[k] === undefined) delete rotationFields[k];
