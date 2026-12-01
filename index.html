@@ -5999,7 +5999,7 @@ function openStudentModal(event, student, rotationId) {
     ['Payment Method',    r['Payment Method'] || '—'],
     ['Payment Due',       fmtDateSdm(r['Payment Due Date'])],
     ['PayPal Invoice',    r['PayPal Invoice Link'] ? `<a href="${esc(r['PayPal Invoice Link'])}" target="_blank" rel="noopener">Open</a>` : '—'],
-    ['Contract Sent',     fmtDateSdm(r['Contract Sent Date'])],
+    ['Contract Sent',     fmtDateSdm(r['Contract Initiation Date'])],
     ['Contract Signed',   fmtDateSdm(r['Contract Signed Date'])],
   ] : [];
   const wideRows = _currentRotation ? [
@@ -6894,7 +6894,7 @@ function sendSdmEmail(group, idx) {
 // First three tick themselves from dates already on the rotation; the rest
 // are ticked by hand and stored in the Rotations "Checklist" multi-select.
 const CHECKLIST_AUTO = [
-  { label: 'Contract sent',     test: r => !!r['Contract Sent Date'] },
+  { label: 'Contract sent',     test: r => !!r['Contract Initiation Date'] },
   { label: 'Contract signed',   test: r => !!r['Contract Signed Date'] },
   { label: 'Payment received',  test: r => !!r['Payment Received Date'] || r['Payment Status'] === 'Paid' },
 ];
