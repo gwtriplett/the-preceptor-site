@@ -88,7 +88,7 @@ export default async (req: Request, context: Context) => {
         const rResp = await fetch(`https://api.airtable.com/v0/${STUDENTS_BASE_ID}/${ROTATIONS_TABLE_ID}?filterByFormula=${encodeURIComponent(formula)}${f}`, { headers: { Authorization: `Bearer ${token}` } });
         const rData: any = await rResp.json();
         const rots = ((rResp.ok && rData?.records) || []) as any[];
-        const ended = (r: any) => /Completed|Withdrawn|Terminated/.test(r.fields?.["Pipeline Status"] || "");
+        const ended = (r: any) => /✅ Completed|Withdrawn|Terminated/.test(r.fields?.["Pipeline Status"] || "");
         const covers = rots.find(r => (r.fields?.["Requested Start Date"] || "") <= startDate && startDate <= (r.fields?.["Requested End Date"] || ""));
         const open = rots.filter(r => !ended(r)).sort((x, y) => (y.fields?.["Requested Start Date"] || "").localeCompare(x.fields?.["Requested Start Date"] || ""))[0];
         rotationId = (covers || open)?.id || "";

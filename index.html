@@ -2910,7 +2910,9 @@ function isSchedulableStudent(s) {
 // A student is "finished" when every rotation they have is Completed,
 // Withdrawn/Cancelled or Terminated. Closing out archives their messages and
 // unavailability, cancels any future sessions, and stamps Archived On.
-const ENDED_ROTATION_RE = /Completed|Withdrawn|Terminated/;
+// "Enrollment Completed" is an upcoming rotation, not a finished one, so match
+// only the "✅ Completed" status.
+const ENDED_ROTATION_RE = /✅ Completed|Withdrawn|Terminated/;
 function isEndedRotation(r) { return ENDED_ROTATION_RE.test((r && r['Pipeline Status']) || ''); }
 function isArchivedStudent(s) { return !!(s && s['Archived On']); }
 function isFinishedStudent(s) { const rs = rotationsFor(s); return rs.length > 0 && rs.every(isEndedRotation); }
@@ -3900,7 +3902,7 @@ function pickCurrentRotation(rotations) {
   const statusRank = (r) => {
     const s = r['Pipeline Status'] || '';
     if (s.includes('Active Rotation')) return 0;
-    if (s.includes('Completed')) return 2;
+    if (s.includes('✅ Completed')) return 2;
     return 1;
   };
   const sorted = [...rotations].sort((a, b) => {
