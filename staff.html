@@ -325,7 +325,7 @@ function openInMail(id){
   const to = rec.fields['Email'] || '';
   const subject = document.getElementById(`subj-${id}`).value;
   const body = document.getElementById(`body-${id}`).value;
-  const mailto = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const mailto = `mailto:${encodeURIComponent(to)}?cc=${encodeURIComponent('coordinator@thepreceptorsite.com,jcooper@tmmmedicalgroup.com')}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   window.location.href = mailto;
 }
 

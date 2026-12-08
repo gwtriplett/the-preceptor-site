@@ -1950,6 +1950,19 @@ function hasValidCoordinatorEmail(cfg) {
   return !!cfg.fromEmail && !cfg.fromEmail.startsWith('PASTE_');
 }
 
+// In the staff portal, every Gmail compose window CCs the coordinator and Dr. Cooper
+// (skipping anyone already on the To line).
+const ALWAYS_CC = ['coordinator@thepreceptorsite.com', 'jcooper@tmmmedicalgroup.com'];
+function gmailComposeUrl(to, extraCc) {
+  const split = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
+  const toList = split(to).map(x => x.toLowerCase());
+  // Only the staff portal auto-CCs; student-side emails go out as before.
+  const auto = staffPasswordEntered ? ALWAYS_CC : [];
+  const cc = [...new Set([...split(extraCc), ...auto].map(x => x.toLowerCase()))].filter(x => !toList.includes(x));
+  return 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(to || '') +
+    (cc.length ? '&cc=' + encodeURIComponent(cc.join(',')) : '');
+}
+
 async function sendEmailViaClaudeAPI(toEmail, subject, bodyText) {
   const cfg = getEmailConfig();
   try {
@@ -1976,7 +1989,7 @@ function showEmailPanel(toEmail, subject, bodyText) {
   toast.id = 'email-toast';
   toast.style.cssText = 'position:fixed;bottom:20px;right:20px;width:400px;background:var(--white);border:1px solid var(--gray-100);border-radius:12px;z-index:9999;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.10);';
   const preview = bodyText.substring(0, 350) + (bodyText.length > 350 ? '...' : '');
-  const mailtoLink = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(toEmail) + '&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(bodyText);
+  const mailtoLink = gmailComposeUrl(toEmail) + '&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(bodyText);
   // Subject/preview/toEmail are escaped before going into innerHTML — and the
   // Copy button's click handler is bound below (not inlined as an onclick
   // attribute), since embedding arbitrary message text inside an HTML
@@ -5432,7 +5445,7 @@ function emailPortalAccess(studentId) {
   const loginOptions = sid ? `- Your email address: ${email}\n- Or your Student ID: ${sid}` : `- Your email address: ${email}`;
   const subject = 'Your Clinical Hours Scheduler Access — The Preceptor Site';
   const body = `Dear ${name},\n\nYou can now access your clinical hours scheduler online at:\n${link}\n\nOn the login screen, select "Student" and log in with either:\n${loginOptions}\n\nNo password is needed.\n\nFrom your portal you can:\n- Request and view your clinical sessions\n- Track your completed hours toward your requirement\n- Submit required documents\n- Update your contact information\n- Let your coordinator know about upcoming unavailable dates\n\nQuestions? Just reply to this email.\n\nWarm regards,\n\nGerald Triplett\nPreceptorship Coordinator\n\nThe Preceptor Site | a division of TMM Medical Group\n3520 High Street, Suite 100, Portsmouth, VA 23707\ncoordinator@thepreceptorsite.com | 757-977-9675`;
-  window.open('https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(email) + '&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body), '_blank');
+  window.open(gmailComposeUrl(email) + '&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body), '_blank');
   if (_currentRotation) logRotationActivity('Email', `Portal access → ${email}`);
 }
 
@@ -6883,9 +6896,7 @@ function sendSdmEmail(group, idx) {
   const emails = buildEmailsSdm(s, paypal);
   const email = emails[idx];
   if (!email) return;
-  const url = 'https://mail.google.com/mail/?view=cm&fs=1' +
-    '&to=' + encodeURIComponent(email.toEmail || '') +
-    (email.cc ? '&cc=' + encodeURIComponent(email.cc) : '') +
+  const url = gmailComposeUrl(email.toEmail || '', email.cc) +
     '&su=' + encodeURIComponent(email.subject) +
     '&body=' + encodeURIComponent(email.body);
   window.open(url, '_blank');
@@ -7246,7 +7257,7 @@ function emailAvailableDates(rotId, studentId) {
     ? `Here are the next available dates in your rotation (${formatDate(r['Requested Start Date'])} – ${formatDate(r['Requested End Date'])}):\n\n${lines.join('\n')}${list.length > MAX ? `\n  …plus ${list.length - MAX} more` : ''}\n\nClinic hours are ${clinicHoursSummary()}. Spots are first come, first served, so request soon. To request, sign in to the scheduler, open My Sessions → Available Dates, and click Request next to the date you want:\n${link}`
     : `Right now there are no open dates left in your rotation window. Let's talk about options — just reply to this email.`)
     + `\n\nWarm regards,\nThe Preceptor Site`;
-  window.open('https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(to) + '&su=' + encodeURIComponent('Available dates for your clinical hours') + '&body=' + encodeURIComponent(body), '_blank');
+  window.open(gmailComposeUrl(to) + '&su=' + encodeURIComponent('Available dates for your clinical hours') + '&body=' + encodeURIComponent(body), '_blank');
   const prev = _currentRotation; _currentRotation = r;
   logRotationActivity('Email', `Available dates (${list.length} open days) → ${to}`).finally(() => { _currentRotation = prev; });
 }
@@ -7257,7 +7268,7 @@ function emailMessageReply(id) {
   const first = (m['Student Name'] || '').split(/[ ,]+/).filter(Boolean);
   const name = (m['Student Name'] || '').includes(',') ? (first[1] || '') : (first[0] || '');
   const body = `Hi ${name || 'there'},\n\n${reply || ''}\n\n— Your message —\n${m['Message'] || ''}\n\nWarm regards,\nThe Preceptor Site`;
-  window.open('https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(m['Student Email']) +
+  window.open(gmailComposeUrl(m['Student Email']) +
     '&su=' + encodeURIComponent('Re: ' + (m['Subject'] || 'Your message')) + '&body=' + encodeURIComponent(body), '_blank');
   // Log on the student's current rotation, if there is one.
   const s = messageStudent(m), rot = s && rotationsFor(s)[0];
@@ -7529,7 +7540,7 @@ www.thepreceptorsite.com
 3520 High Street, Suite 100 | Portsmouth, VA 23707
 
 Questions? Simply reply to this email and we will get back to you promptly.`;
-  window.open('https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(to) + '&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body), '_blank');
+  window.open(gmailComposeUrl(to) + '&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body), '_blank');
   const prev = _currentRotation;
   _currentRotation = r;
   logRotationActivity('Email', `Short on hours reminder (${need} hrs needed) → ${to}`).finally(() => { _currentRotation = prev; });
@@ -7680,8 +7691,7 @@ function openAuditEmail(i) {
   const r = _auditRows[i];
   if (!r || !r.email) return;
   const email = buildScheduleAuditEmail(r, auditDeadlineText());
-  const url = 'https://mail.google.com/mail/?view=cm&fs=1' +
-    '&to=' + encodeURIComponent(r.email) +
+  const url = gmailComposeUrl(r.email) +
     '&su=' + encodeURIComponent(email.subject) +
     '&body=' + encodeURIComponent(email.body);
   window.open(url, '_blank');
@@ -7768,7 +7778,7 @@ The Preceptor Site | a division of TMM Medical Group
 3520 High Street, Suite 100, Portsmouth, VA 23707
 coordinator@thepreceptorsite.com | 757-977-9675`;
   const to = String(s['Student Email'] || '').split(/[;,]/).map(e => e.trim()).filter(Boolean).join(', ');
-  window.open('https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(to) + '&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body), '_blank');
+  window.open(gmailComposeUrl(to) + '&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body), '_blank');
   await loadSessions();
 }
 
