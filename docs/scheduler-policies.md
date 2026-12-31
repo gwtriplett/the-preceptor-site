@@ -14,7 +14,7 @@ Use these rules when writing the student "How To Use the Scheduler" guide. Do no
 ## 2. Accessing the Scheduler
 - Website: **sked.thepreceptorsite.com**
 - Login: the **email address or Student ID** provided by The Preceptor Site.
-- Login access is issued only **after the preceptor fee is paid** (see Section 4).
+- Login access is issued only **after the preceptor fee is paid or a payment plan is approved** (see Section 4).
 - Login trouble: email **coordinator@thepreceptorsite.com** with full name and university/program.
 
 ## 3. Session Statuses
@@ -32,8 +32,8 @@ Use these rules when writing the student "How To Use the Scheduler" guide. Do no
 - **Partial days:** a full day is expected, but a student may schedule a shorter day (later arrival / earlier departure, within clinic hours). The scheduler credits only the scheduled time, so no extra approval is needed.
 
 ## 4. Payment & Access
-- No hour requests until the rotation's preceptor fee is **paid in full**.
-- Scheduler access is granted only after payment is confirmed.
+- No hour requests until the rotation's preceptor fee is **paid in full**, unless the coordinator has approved a **payment plan** (Pipeline Status "Approved - Payment Plan").
+- Scheduler access is granted only after payment is confirmed or a payment plan is approved.
 - Payment is non-refundable, per the Preceptorship Agreement.
 
 ## 5. Scheduling & Availability

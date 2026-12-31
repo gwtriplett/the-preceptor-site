@@ -13,7 +13,7 @@ A few things to know up front:
 
 ## 1. Before you start
 
-You'll get scheduler access **after your rotation's preceptor fee is paid in full**. Until payment is confirmed, you won't be able to request hours. (Payment is non-refundable, per the Preceptorship Agreement.)
+You'll get scheduler access **after your rotation's preceptor fee is paid in full**. Until payment is confirmed, you won't be able to request hours. The one exception is a **payment plan** approved by the coordinator: you can request hours while you make your scheduled payments. (Payment is non-refundable, per the Preceptorship Agreement.)
 
 ---
 

@@ -684,7 +684,7 @@
 <p>A few things to know up front:</p>
 <ul><li><strong>The scheduler is the only official way to schedule your clinical hours.</strong> Requests made by text, phone, or in person aren't official.</li><li><strong>Scheduling is your job.</strong> You're responsible for entering and submitting your own hour requests.</li><li>You'll sign the Clinical Hours Policy <strong>once for each rotation</strong>, even if you've rotated with us before.</li><li>If this guide and your signed Preceptorship Agreement ever disagree, <strong>the Preceptorship Agreement wins</strong>.</li></ul>
 <h3>1. Before you start</h3>
-<p>You'll get scheduler access <strong>after your rotation's preceptor fee is paid in full</strong>. Until payment is confirmed, you won't be able to request hours. (Payment is non-refundable, per the Preceptorship Agreement.)</p>
+<p>You'll get scheduler access <strong>after your rotation's preceptor fee is paid in full</strong>. Until payment is confirmed, you won't be able to request hours. The one exception is a <strong>payment plan</strong> approved by the coordinator: you can request hours while you make your scheduled payments. (Payment is non-refundable, per the Preceptorship Agreement.)</p>
 <h3>2. Logging in</h3>
 <ol><li>Go to <strong>sked.thepreceptorsite.com</strong>.</li><li>On the sign-in screen, click <strong>Student</strong>.</li><li>In the <strong>Email address or Student ID</strong> box, type the email address or Student ID The Preceptor Site gave you. Student IDs look like <code>26-2123</code>, and you'll find yours in your intake confirmation.</li><li>Click <strong>Access My Sessions</strong>.</li></ol>
 <p><strong>Can't get in?</strong> Email <strong><a href="mailto:coordinator@thepreceptorsite.com">coordinator@thepreceptorsite.com</a></strong> with your full name and your university/program.</p>
@@ -2176,7 +2176,7 @@ function buildDashboardHtml() {
   </div>`;
 
   // Students to watch
-  const ACTIVE = ['Enrollment Completed', '3rd Party Preceptor Enrollment', '🟢 Active Rotation'];
+  const ACTIVE = ['Enrollment Completed', '3rd Party Preceptor Enrollment', '🟣 Approved - Payment Plan', '🟢 Active Rotation'];
   const shortList = [], endingList = [];
   rotations.forEach(r => {
     if (!ACTIVE.includes(r['Pipeline Status'])) return;
@@ -3450,12 +3450,12 @@ function openStaffRequestModal(prefillDate) {
   openModal('request-modal');
 }
 
-// A rotation is only offered for new scheduling once it's actually paid for
-// and underway — same allowlist session-request-submit.mts enforces
+// A rotation is only offered for new scheduling once it's paid for (or
+// staff approved a payment plan) and underway — same allowlist session-request-submit.mts enforces
 // server-side. Anything else means payment isn't finished yet or the
 // clinical period is over, so it's left out here as a courtesy (the
 // backend is what actually stops it).
-const ROTATION_SCHEDULABLE_STATUSES = new Set(['Enrollment Completed', '3rd Party Preceptor Enrollment', '🟢 Active Rotation']);
+const ROTATION_SCHEDULABLE_STATUSES = new Set(['Enrollment Completed', '3rd Party Preceptor Enrollment', '🟣 Approved - Payment Plan', '🟢 Active Rotation']);
 function isSchedulableRotation(r) {
   return ROTATION_SCHEDULABLE_STATUSES.has(r['Pipeline Status'] || '');
 }
@@ -3691,6 +3691,25 @@ function seatBadge(seat) {
   return `<span class="badge ${SEAT_BADGE_CLASS[seat] || 'badge-standby'}">${escapeHtml(seat)}</span>`;
 }
 
+// ── PAYMENT PLAN (student portal) ──
+// Shown while a balance is owed on a rotation that has Payment Plan Terms
+// or the payment plan status. Payment Due Date is the NEXT payment due.
+function isPaymentPlan(r) {
+  return !!((r && r['Payment Plan Terms']) || '').trim() || ((r && r['Pipeline Status']) || '').includes('Payment Plan');
+}
+function renderPaymentPlan(r) {
+  const billed = r['Billed Amount'] || 0, paid = r['Amount Paid'] || 0, balance = billed - paid;
+  if (!isPaymentPlan(r) || balance <= 0) return '';
+  const money = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const terms = (r['Payment Plan Terms'] || '').trim();
+  return `<div style="margin:10px 0;padding:10px 12px;border:1px solid var(--gray-100);border-radius:8px;font-size:13px">
+    <div style="font-weight:700;margin-bottom:4px">Your payment plan</div>
+    <div>${money(paid)} paid of ${money(billed)} · <strong>${money(balance)} remaining</strong></div>
+    ${r['Payment Due Date'] ? `<div>Next payment due: <strong>${formatDate(r['Payment Due Date'])}</strong></div>` : ''}
+    ${terms ? `<div style="white-space:pre-wrap;margin-top:6px;color:var(--text-muted)">${escapeHtml(terms)}</div>` : ''}
+  </div>`;
+}
+
 // ── HOURS TRACKER MATH ───────────────────────────────
 // Calculated from individual Session records (never the Hours This Session
 // Rollup, which includes Denied sessions). Denied / Cancelled / No Show are
@@ -3792,6 +3811,7 @@ function renderRotationCards(rotations, allSessions) {
         <div><div class="lbl">Payment</div>${dash(r['Payment Status'])}</div>
         <div><div class="lbl">Agreement</div>${agreement}</div>
       </div>
+      ${renderPaymentPlan(r)}
       ${renderHoursTracker(h)}
     </div>`;
   }).join('');
@@ -4100,7 +4120,7 @@ async function lookupStudent() {
       await Promise.all(candidates.map(async c => { candRotations[c.id] = await loadStudentRotations(c); }));
       const rotRank = (st) => {
         if (st.includes('Active Rotation')) return 0;
-        if (st.includes('Enrollment Completed')) return 1;
+        if (st.includes('Enrollment Completed') || st.includes('Payment Plan')) return 1;
         return 2;
       };
       const statusRank = (s) => Math.min(2, ...(candRotations[s.id] || []).map(r => rotRank(r['Pipeline Status'] || '')));
@@ -5190,7 +5210,7 @@ async function createRecurringSessions() {
 const ROT_STAGES = [
   { key: 'requested', label: 'Requested',          statuses: ['NEEDS ATTENTION!!', 'New Application', '🟡 Inquiry Received'] },
   { key: 'paperwork', label: 'Paperwork pending',  statuses: ['🔵 Contract Sent', '🟠 Awaiting Payment', '3rd Party Preceptor Enrollment'] },
-  { key: 'ready',     label: 'Ready to start',     statuses: ['Enrollment Completed'] },
+  { key: 'ready',     label: 'Ready to start',     statuses: ['Enrollment Completed', '🟣 Approved - Payment Plan'] },
   { key: 'active',    label: 'In progress',        statuses: ['🟢 Active Rotation'] },
   { key: 'hoursdone', label: 'Hours complete',     statuses: [] },
   { key: 'closed',    label: 'Closed out',         statuses: ['✅ Completed'] },
@@ -5926,7 +5946,7 @@ function openStudentModalById(id, rotationId) {
 function studentWithRotation(student, rot) {
   const v = { ...student };
   const keys = ['Requested Start Date', 'Requested End Date', 'Billed Amount', 'Amount Paid',
-    'Payment Received Date', 'Payment Status', 'Payment Method', 'Payment Due Date',
+    'Payment Received Date', 'Payment Status', 'Payment Method', 'Payment Due Date', 'Payment Plan Terms',
     'Pipeline Status', 'Prior Hours Completed', 'Course Name', 'Semester / Quarter'];
   keys.forEach(k => { v[k] = rot ? rot[k] : undefined; });
   v['Total Hours Required'] = rot ? rot['Hours Goal'] : undefined;
@@ -6018,6 +6038,7 @@ function openStudentModal(event, student, rotationId) {
     ['Contract Signed',   fmtDateSdm(r['Contract Signed Date'])],
   ] : [];
   const wideRows = _currentRotation ? [
+    ['Payment Plan Terms',          r['Payment Plan Terms']],
     ['Clinical Focus / Objectives', r['Clinical Focus / Objectives']],
     ['Special Notes',               r['Special Notes']],
   ].filter(([, v]) => v) : [];
@@ -7307,7 +7328,7 @@ function buildAttentionItems() {
     }
     // Short on hours: done + booked still won't reach the Hours Goal.
     // Only from 15 days before the start date through the end date.
-    if (['Enrollment Completed', '3rd Party Preceptor Enrollment', '🟢 Active Rotation'].includes(r['Pipeline Status']) && end && end >= today && start && daysBetween(today, start) <= 15) {
+    if (['Enrollment Completed', '3rd Party Preceptor Enrollment', '🟣 Approved - Payment Plan', '🟢 Active Rotation'].includes(r['Pipeline Status']) && end && end >= today && start && daysBetween(today, start) <= 15) {
       const h = rotationHours(r);
       if (h.goal && h.planned < h.goal) add('Short on hours', `${h.done} done + ${h.booked} booked = ${h.planned} of ${h.goal} hrs — ${Math.round((h.goal - h.planned) * 10) / 10} more needed by ${formatDate(end)}`, end,
         splitEmailsClient(s['Email']).length ? `<button class="btn btn-secondary" style="margin-top:6px;padding:3px 10px;font-size:11px" onclick="event.stopPropagation();emailShortOnHours('${r.id}')">📧 Email student</button>` : '');
@@ -7325,7 +7346,8 @@ function buildAttentionItems() {
     // Unpaid balance once the rotation has started, or past the due date
     const balance = (r['Billed Amount'] || 0) - (r['Amount Paid'] || 0);
     const due = r['Payment Due Date'];
-    if (balance > 0 && ((due && due < today) || (start && start <= today))) {
+    // On a payment plan, owing after the start date is expected; flag only a missed due date (or none set).
+    if (balance > 0 && ((due && due < today) || (start && start <= today && !(due && isPaymentPlan(r))))) {
       add('Unpaid balance', `$${balance.toLocaleString('en-US', { minimumFractionDigits: 2 })} owed${due ? ' — due ' + formatDate(due) : ''}`, due || start);
     }
   });

@@ -9,12 +9,12 @@ const ROTATIONS_TABLE_ID = "tbl6l75OeBLNzSp0i";
 const SETTINGS_TABLE_ID = "tblWrhu0Macqnjt3H";
 const DEFAULT_CAPACITY_LIMIT = 4;
 
-// A rotation is only open for new session requests once it's actually paid
-// for and underway — matches the Rotations table's Pipeline Status choices.
+// A rotation is only open for new session requests once it's paid for (or
+// staff approved a payment plan) and underway — matches the Rotations table's Pipeline Status choices.
 // Anything else means payment isn't complete yet (Inquiry Received,
 // Contract Sent, Awaiting Payment) or the clinical period is over/void
 // (Completed, Withdrawn, Terminated, or a bare "New Application").
-const SCHEDULABLE_STATUSES = new Set(["Enrollment Completed", "3rd Party Preceptor Enrollment", "🟢 Active Rotation"]);
+const SCHEDULABLE_STATUSES = new Set(["Enrollment Completed", "3rd Party Preceptor Enrollment", "🟣 Approved - Payment Plan", "🟢 Active Rotation"]);
 function isSchedulable(rotation: any): boolean {
   return SCHEDULABLE_STATUSES.has(rotation?.fields?.["Pipeline Status"] || "");
 }

@@ -16,7 +16,7 @@ function isValidDate(d: string) {
 function statusRank(pipelineStatus: string): number {
   const s = pipelineStatus || "";
   if (s.includes("Active Rotation")) return 0;
-  if (s.includes("Enrollment Completed")) return 1;
+  if (s.includes("Enrollment Completed") || s.includes("Payment Plan")) return 1;
   return 2;
 }
 
